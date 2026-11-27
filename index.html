@@ -151,7 +151,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
  <p class="eyebrow" id="pauseMode">PAUSE</p>
  <h2>一時停止</h2>
  <canvas id="mini" width="360" height="360"></canvas>
- <div class="legend"><span><i style="background:#fff"></i>自分</span><span><i style="background:#e8a23d"></i>家（色は家族ごと）</span><span><i style="background:#8fbfd1"></i>中継地点</span><span><i style="background:#3b2a1c;border:1px solid #c9a26a"></i>巣穴</span><span><i style="background:#f6c445"></i>迷子</span><span><i style="background:#f39bb0"></i>うちの子</span><span><i style="background:#a9c94b"></i>草食の群れ</span><span><i style="background:#da4a3d"></i>敵・ねぐら（▲）・乗っ取り（×）</span><span><i style="background:#a9c94b"></i>見張り台</span></div>
+ <div class="legend"><span><i style="background:#fff"></i>自分</span><span><i style="background:#e8a23d"></i>家（色は家族ごと）</span><span><i style="background:#8fbfd1"></i>中継地点</span><span><i style="background:#3b2a1c;border:1px solid #c9a26a"></i>巣穴</span><span><i style="background:#f6c445"></i>迷子</span><span><i style="background:#f39bb0"></i>うちの子</span><span><i style="background:#a9c94b"></i>草食の群れ</span><span><i style="background:#da4a3d"></i>敵・根城（▲）・占拠の途中（○）・乗っ取り（×）</span><span><i style="background:#a9c94b"></i>見張り台</span></div>
  <div class="row"><button class="btn" data-close>つづける</button><button class="btn sub" id="bZukan">図鑑</button><button class="btn sub" id="bHelp">遊び方</button></div>
  <div class="row"><button class="btn sub" id="bView">視点：3D</button><button class="btn sub" id="bZi">近づく</button><button class="btn sub" id="bZo">離れる</button></div>
  <div class="row"><button class="btn sub" id="bTitle">タイトルへ</button><button class="btn sub" id="bNet">お隣さんを読み直す</button></div>
@@ -169,7 +169,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 ・<b>スパイ</b>（ネズミ）がいると治安が下がる。背後から近づいて捕まえる<br>
 ・<b>がれき</b>を片付ける、よその家を<b>修理</b>すると治安アップ。食べきれない食料は中央の<b>貯蔵庫</b>に寄付<br>
 ・敵に負けると家の別の子に交代。倒れた場所の敵を追い払うと救出できる<br>
-・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>仲間</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>陣取り</b>：オオカミの行列は空き地にねぐらを作り、ねぐらは近くの家を襲う。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。親分や見張りを倒すか追い払うと取り返せる。空き地に見張り台（材料3）を建てると、ねぐらにされない。中継地点は預けた子が2匹以上いれば取られない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
+・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>仲間</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>陣取り</b>：空き地は3段階で取られる（住みつく→占拠→根城）。根城になる前なら、そこのオオカミを追い払えば止められる。オオカミの行列は着いたとたんに根城を作る。根城ができると、そこから近くの空き地と家へオオカミが出てくるので取られるのが速くなる。家も「襲いはじめた→傷んでいる→乗っ取り」の順に知らせが出て、駆けつけるとその家の子が加勢する。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。親分や見張りを倒すか追い払うと取り返せる。空き地に見張り台（材料3）を建てると、根城にされない。中継地点は預けた子が2匹以上いれば取られない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
 <p class="note">ゴースト（半透明の動物）はこの端末の中だけで動いています。オンラインでは、◆の付いた家がほかの人の家です。進み具合はこのブラウザに保存されます。</p>
 <div class="row"><button class="btn" data-close>とじる</button></div>
 </div></div>
@@ -294,8 +294,9 @@ function startWorld(){
  buildProps();makeGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
  const h=famPos(me());P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
  trail=[];for(let i=0;i<60;i++)trail.push({x:P.x,y:P.y});walkPos=[];
- T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60};
+ T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60,sq:110};
  if(!S.dens)S.dens=[];if(!S.forts)S.forts=[];if(!S.rTaken)S.rTaken=[0,0,0,0];RELAYS.forEach((r,i)=>r.taken=!!S.rTaken[i]);
+ if(!S.sq)S.sq=[];S.sq=S.sq.filter(q=>q.st>=1&&!fams.some(f=>f.lot===q.lot)&&!S.dens.some(d=>d.lot===q.lot));for(const q of S.sq){q.id=++sqId;for(let k=0;k<q.st;k++)sqWolf(q,k,true)}
  for(const d of S.dens){d.par=++parId;d.t=40;const l=LOTS[d.lot],b=spawnEnemy('oyabun','den',null,{x:l.x,y:l.y});b.lead=true;b.par=d.par;b.amb=false;b.hx=l.x;b.hy=l.y;for(let k=0;k<2;k++){const w=spawnEnemy('wolf','den',null,{x:l.x+2,y:l.y});w.par=d.par;w.amb=false;w.hx=l.x+(k?3:-3);w.hy=l.y+2}}
  fams.forEach((f,i)=>{if(f.taken)spawnGuard(i)});
  for(let i=0;i<S.ownLost;i++)spawnLost(0,true);
@@ -351,7 +352,7 @@ function startRaid(){
  for(let i=0;i<n;i++){const ty=pick(pool);spawnEnemy(ty,'go',t);names.push(EN[ty].n)}
  warn(names.join('と')+'が'+tgtName(t)+'に向かっている！');
 }
-let warnT=0;function warn(t){const w=document.getElementById('evCmp');w.innerHTML='<b>襲撃</b> '+esc(t);w.style.display='flex';warnT=6;document.getElementById('status').classList.add('flash');layout()}
+let warnT=0;function warn(t,tag){const w=document.getElementById('evCmp');w.innerHTML='<b>'+(tag||'襲撃')+'</b> '+esc(t);w.style.display='flex';warnT=6;document.getElementById('status').classList.add('flash');layout()}
 
 // ---------- 治安 ----------
 function ownLoss(){S.lossStreak=(S.lossStreak||0)+1;if(M.rest&&S.lossStreak>=2){S.lossStreak=0;T.raid+=240;T.raidMax=T.raid;msg('続けてやられた…しばらく襲撃はお休みみたい')}}
@@ -362,8 +363,8 @@ function startParade(){const tk=RELAYS.filter(r=>r.taken),a=M.turf&&tk.length?(r
  if(M.turf&&S.dens.length<3){const el=emptyLots();if(el.length){ld.denLot=pick(el);ld.px=LOTS[ld.denLot].x;ld.py=LOTS[ld.denLot].y}}
  let prev=ld;for(let k=0;k<ri(3,4);k++){const w=spawnEnemy('wolf','parade',null,{x:a.x,y:a.y});w.par=id;w.prev=prev;w.amb=false;prev=w}
  const cand=fams.map((f,i)=>i).filter(i=>i>0&&fams[i].kids>1);for(let k=0;k<ri(1,2)&&cand.length;k++){const fi=cand.splice(ri(0,cand.length-1),1)[0];fams[fi].kids--;lost.push({fam:fi,own:false,x:a.x,y:a.y,state:'captive',cap:id,ang:0,t:0,life:200,ft:0})}
- warn(ld.denLot!=null?'オオカミの行列が空き地を狙っている！ 着く前に親分を倒そう':'オオカミの行列が通る！ 仲間を引き抜かれないように')}
-function endParade(ld,freed){if(ld.ended)return;ld.ended=true;if(S.dens.some(d=>d.par===ld.par)){S.dens=S.dens.filter(d=>d.par!==ld.par);msg('オオカミのねぐらがなくなった！ 空き地に戻った');S.bonus=Math.min(30,S.bonus+4);sceneDirty=true}
+ warn(ld.denLot!=null?'オオカミの行列が'+lotName(ld.denLot)+'を狙っている！ 着いたらすぐ根城になる。着く前に親分を倒そう':'オオカミの行列が通る！ 仲間を引き抜かれないように')}
+function endParade(ld,freed){if(ld.ended)return;ld.ended=true;if(S.dens.some(d=>d.par===ld.par)){S.dens=S.dens.filter(d=>d.par!==ld.par);msg('オオカミの根城がなくなった！ 空き地に戻った');S.bonus=Math.min(30,S.bonus+4);sceneDirty=true}
  const cap=lost.filter(l=>l.state==='captive'&&l.cap===ld.par);
  for(const e of enemies)if(e.par===ld.par&&e!==ld){e.mode='leave';e.chase=null;e.as=null}
  if(freed){for(const l of cap){l.state='wander';l.cap=0;l.ft=0;l.noJoin=.6;l.t=2;l.life=240;l.x=clamp(l.x+rnd(-3,3),4,MAP-4);l.y=clamp(l.y+rnd(-3,3),4,MAP-4)}if(cap.length)msg('親分を倒した！ 捕まっていた子が'+cap.length+'匹、解放された');S.bonus=Math.min(30,S.bonus+3)}
@@ -381,18 +382,45 @@ function paradeStep(dt){if(stealCd>0)stealCd-=dt;const mem=enemies.filter(e=>e.p
  T.parade-=dt;if(T.parade<=0){T.parade=rnd(130,190);if(!enemies.some(e=>e.par||e.d.boss))startParade()}}
 // ---------- 陣取り（Fable版）：空き地のねぐら・家の乗っ取り・中継地点・見張り台 ----------
 let sceneDirty=false;
-const emptyLots=()=>LOTS.map((l,i)=>i).filter(i=>!fams.some(f=>f.lot===i)&&!S.dens.some(d=>d.lot===i)&&!S.forts.includes(i));
-const backMode=e=>e.hx!==undefined?'den':e.par?'parade':e.amb?'roam':'go';
-function makeDen(ld){const lot=ld.denLot,l=LOTS[lot];S.dens.push({lot,par:ld.par,t:50});ld.mode='den';ld.hx=l.x;ld.hy=l.y;let k=0;
+const emptyLots=()=>LOTS.map((l,i)=>i).filter(i=>!fams.some(f=>f.lot===i)&&!S.dens.some(d=>d.lot===i)&&!S.sq.some(q=>q.lot===i)&&!S.forts.includes(i));
+const backMode=e=>e.hx!==undefined?'den':e.sq?'sqgo':e.par?'parade':e.amb?'roam':'go';
+function makeDen(ld){const lot=ld.denLot,l=LOTS[lot];S.sq=S.sq.filter(q=>q.lot!==lot);S.dens.push({lot,par:ld.par,t:50});ld.mode='den';ld.hx=l.x;ld.hy=l.y;let k=0;
  for(const e of enemies)if(e.par===ld.par&&e!==ld&&e.mode!=='leave'){const a=k++*2.1;e.mode='den';e.chase=null;e.hx=l.x+Math.cos(a)*3.5;e.hy=l.y+Math.sin(a)*3}
- warn('オオカミが空き地にねぐらを作った！ 親分を倒すと取り返せる');sceneDirty=true}
+ warn('オオカミの行列が'+lotName(lot)+'をいきなり根城にした！ 親分を倒すと取り返せる','占拠');sceneDirty=true}
+// 空き地の占拠は3段階：住みつく(1)→占拠(2)→根城。根城になる前は、そこのオオカミを追い払えば止まる
+let sqId=0;
+const DIRN=['東','南東','南','南西','西','北西','北','北東'];
+const lotName=i=>{const l=LOTS[i];return DIRN[((Math.round(Math.atan2(l.y-C,l.x-C)/(Math.PI/4))%8)+8)%8]+(i<8?'':'はずれ')+'の空き地'};
+const SQT=q=>q.fast?60:80;
+const sqBases=()=>[...S.dens.map(d=>LOTS[d.lot]),...fams.filter(f=>f.taken).map(famPos),...RELAYS.filter(r=>r.taken)];
+function sqWolf(q,k,atLot){const l=LOTS[q.lot],a=k*2.3+q.lot,hx=l.x+Math.cos(a)*2.6,hy=l.y+Math.sin(a)*2.2,w=spawnEnemy('wolf',atLot?'den':'sqgo',null,atLot?{x:hx,y:hy}:{x:q.from.x,y:q.from.y});w.amb=false;w.sq=q.id;w.sx=hx;w.sy=hy;if(atLot){w.hx=hx;w.hy=hy}return w}
+function startSquat(){const el=emptyLots();if(!el.length||S.dens.length+S.sq.length>=3)return false;const bs=sqBases();let lot,from;
+ if(bs.length){const b=pick(bs);lot=el.reduce((a,i)=>dist(LOTS[i],b)<dist(LOTS[a],b)?i:a,el[0]);from={x:b.x,y:b.y}}else{lot=pick(el);from=edgePoint()}
+ const q={lot,st:0,t:0,id:++sqId,from,fast:bs.length?1:0};S.sq.push(q);sqWolf(q,0,false);
+ if(bs.length)msg('根城からオオカミが'+lotName(lot)+'へ向かった',1);return true}
+function squatStep(dt){
+ T.sq-=dt;if(T.sq<=0){T.sq=sqBases().length?rnd(60,85):rnd(150,200);if(S.sq.length<(S.dens.length>=2?2:1))startSquat()}
+ for(let i=S.sq.length-1;i>=0;i--){const q=S.sq[i],mem=enemies.filter(e=>e.sq===q.id&&e.mode!=='leave'&&e.hp>0),l=LOTS[q.lot];
+  if(!mem.length){S.sq.splice(i,1);if(q.st>=1){S.bonus=Math.min(30,S.bonus+2);S.food+=1;msg(lotName(q.lot)+'からオオカミを追い払った！ 食料1')}continue}
+  if(q.st<1)continue;
+  q.t-=dt;if(q.t>0)continue;
+  if(q.st===1){q.st=2;q.t=SQT(q);sqWolf(q,1,true);if(q.fast)sqWolf(q,2,true);warn('オオカミが'+lotName(q.lot)+'を占拠している！ 根城になる前に追い払おう','占拠')}
+  else{S.sq.splice(i,1);const id=++parId,b=spawnEnemy('oyabun','den',null,{x:l.x,y:l.y});b.lead=true;b.par=id;b.amb=false;b.hx=l.x;b.hy=l.y;for(const e of mem){e.par=id;e.sq=0}
+   S.dens.push({lot:q.lot,par:id,t:50});warn('オオカミが'+lotName(q.lot)+'を根城にした！ 親分を倒すと取り返せる','占拠');sceneDirty=true}}}
+// 家の襲撃も3段階で知らせる：襲いはじめた(1)→傷んでいる(2)→乗っ取り
+function siege(e,st){if(!M.turf||!e.tgt||e.tgt.kind!=='house')return;const fm=fams[e.tgt.fi];if(fm.taken||(fm.sg||0)>=st)return;fm.sg=st;const own=e.tgt.fi===0,nm=tgtName(e.tgt);
+ if(st===1)warn(e.d.n+'が'+nm+'を襲いはじめた'+(own?'！':'（駆けつけると家の子が加勢する）'),own?'うちの家':'襲撃');
+ else warn(nm+'が傷んでいる！ このままだと'+(fm.stage<=M.floor?'乗っ取られる':'段階が下がる'),own?'うちの家':'襲撃');
+ if(own)shake=Math.max(shake,.3)}
 function spawnGuard(fi){const p=famPos(fams[fi]),w=spawnEnemy('wolf','den',null,{x:p.x+2,y:p.y+3});w.amb=false;w.hx=p.x;w.hy=p.y+3.5;w.guardFam=fi;return w}
-function takeHouse(fi){const fm=fams[fi];if(fm.taken)return;fm.taken=true;fm.cheerT=0;spawnGuard(fi);
+function takeHouse(fi){const fm=fams[fi];if(fm.taken)return;fm.taken=true;fm.sg=0;fm.cheerT=0;spawnGuard(fi);warn((fi===0?'うちの家':fm.name+'家')+'が乗っ取られた！ 見張りのオオカミを追い払うと取り返せる',fi===0?'うちの家':'占拠');if(fi===0)shake=Math.max(shake,.4);
  if(fi===0){fm.patrol=0;msg('うちの家が乗っ取られた！ 家族は貯蔵庫に避難した。見張りのオオカミを追い払って取り返そう',1)}else msg(fm.name+'家が乗っ取られた… 家族は貯蔵庫に避難した',1)}
 function turfStep(dt){
+ squatStep(dt);
+ fams.forEach((fm,i)=>{if(fm.sg&&!enemies.some(e=>e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===i&&e.mode!=='leave'))fm.sg=0});
  fams.forEach((fm,i)=>{if(fm.taken&&!enemies.some(e=>e.guardFam===i&&e.mode!=='leave')){fm.taken=false;fm.dur=durMax(fm.stage);S.bonus=Math.min(30,S.bonus+4);if(i===0)msg('うちの家を取り返した！ 家族が戻ってきた');else{S.food+=2;msg(fm.name+'家を取り返した！ お礼に食料2')}}});
- for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(50,75);if(enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<2){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
-   if(best>=0){spawnEnemy('wolf','go',{kind:'house',fi:best},{x:l.x,y:l.y});msg('ねぐらからオオカミが'+(best===0?'うちの家':fams[best].name+'家')+'へ向かった',1)}}}}
+ for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(50,75)*(1+(S.dens.length-1)*.6);if(enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<2){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
+   if(best>=0){spawnEnemy('wolf','go',{kind:'house',fi:best},{x:l.x,y:l.y});msg('根城からオオカミが'+(best===0?'うちの家':fams[best].name+'家')+'へ向かった',1)}}}}
  T.evac-=dt;if(T.evac<=0){T.evac=60;let hungry=0;for(const fm of fams)if(fm.taken){if(S.stock>0)S.stock--;else if(fm.kids>1){fm.kids--;hungry++}}if(hungry)msg('貯蔵庫の食料が足りず、避難中の家族が'+hungry+'匹減った…（寄付で防げる）',1)}
  // 中継地点：守りが2匹未満だと、行列に取られる
  const mem=enemies.filter(e=>e.par&&e.mode==='parade');
@@ -400,7 +428,7 @@ function turfStep(dt){
   if(!r.taken&&r.list.length<2&&mem.some(e=>dist(e,r)<5)){r.taken=true;S.rTaken[i]=1;for(const e of r.list){fams[e.fam].kids++;if(e.own)S.ownLost--}r.list=[];msg('中継地点が行列に取られた！ 助っ人3匹を連れて行くと取り返せる',1)}})}
 function calcChian(){
  const st=fams.reduce((a,f)=>a+f.stage,0);
- const v=st*.6+Math.min(20,S.stock*.5)+S.bonus-spies.length*10-debris.length*1.5-(M.turf?S.dens.length*6+fams.filter(f=>f.taken).length*4+RELAYS.filter(r=>r.taken).length*3-S.forts.length*3:0);
+ const v=st*.6+Math.min(20,S.stock*.5)+S.bonus-spies.length*10-debris.length*1.5-(M.turf?S.dens.length*6+S.sq.length*2+fams.filter(f=>f.taken).length*4+RELAYS.filter(r=>r.taken).length*3-S.forts.length*3:0);
  return clamp(Math.round(v),0,100)}
 
 // ---------- 入力 ----------
@@ -633,6 +661,7 @@ function update(dt){
   if(e.hp<=0){const n=e.d.boss?10:ri(2,3);for(let k=0;k<n;k++)spawnItem(e.x,e.y,'food');const m=e.d.boss?8:ri(0,2);for(let k=0;k<m;k++)spawnItem(e.x,e.y,'mat');S.bonus=Math.min(30,S.bonus+(e.d.boss?10:e.amb?.5:1.5));msg(e.d.n+'をやっつけた！');if(!e.amb)S.lossStreak=0;enemies.splice(i,1);if(e.lead)endParade(e,true);if(e.d.boss){T.boss=300;document.getElementById('bossCmp').style.display='none'}continue}
   // パトロール
   if(famPatrol>0&&dist(e,famPos(f))<10){e.hp-=dt*.3*famPatrol;e.flash=Math.max(e.flash,.05)}
+  if(M.turf&&P.alive&&e.tgt&&e.tgt.kind==='house'&&e.tgt.fi>0&&(e.mode==='raid'||e.mode==='chase')){const hf=fams[e.tgt.fi],hp2=famPos(hf),n=Math.min(3,hf.kids-hf.walk-hf.patrol);if(!hf.taken&&n>0&&dist(P,hp2)<14&&dist(e,hp2)<12){e.hp-=dt*.12*n;e.flash=Math.max(e.flash,.05);if(!e.helped){e.helped=1;msg(hf.name+'家の子が加勢してくれた！')}}}
   if(e.fxT>0)e.fxT-=dt;
   const A=AT[e.type];
   if(e.type==='wolf'&&e.hp<=2&&e.mode!=='leave'){e.mode='leave';e.chase=null;e.as=null;e.fx='キャン';e.fxT=1}
@@ -666,17 +695,18 @@ function update(dt){
     e.dartCd-=dt;if(e.dartCd<=0){if(d<A.orbit+4&&!enemies.some(o=>o!==e&&o.chase===P&&(o.as==='crouch'||o.as==='charge'))){crouch();e.dartCd=A.dart*(.7+Math.random()*.6)}else e.dartCd=.3}}
    else{if(d<=A.range)crouch();else moveTo(e,t.x,t.y,d>A.range*1.8?A.run:A.stalk,dt)}
    if(!e.amb&&!e.d.boss&&t===P&&(e.x<6||e.y<6||e.x>MAP-6||e.y>MAP-6)){toEdge();S.bonus=Math.min(30,S.bonus+2);msg('誘導成功！ '+e.d.n+'は帰っていった')}}
-  else if(e.mode==='go'){const tp=tgtPos(e.tgt);if(moveTo(e,tp.x,tp.y,A.run*.55,dt)<4){e.mode='raid';e.raidT=0;e.tick=1.2}if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}}
+  else if(e.mode==='go'){const tp=tgtPos(e.tgt);if(moveTo(e,tp.x,tp.y,A.run*.55,dt)<4){e.mode='raid';e.raidT=0;e.tick=1.2;siege(e,1)}if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}}
   else if(e.mode==='raid'){e.raidT+=dt;e.tick-=dt;if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}
    if(e.tick<=0){e.tick=1.5;
     if(e.tgt.kind==='store'){S.stock=Math.max(0,S.stock-2);if(S.stock<=0){toEdge();msg('貯蔵庫の食料を食べられてしまった…')}}
     else if(fams[e.tgt.fi].taken){toEdge()}
-    else{const fm=fams[e.tgt.fi],hp=famPos(fm);fm.dur-=e.d.boss?3:1;if(Math.random()<.45)debris.push({x:hp.x+rnd(-5,5),y:hp.y+rnd(-5,5)});
+    else{const fm=fams[e.tgt.fi],hp=famPos(fm);fm.dur-=e.d.boss?3:1;if(fm.dur>0&&fm.dur<=durMax(fm.stage)/2)siege(e,2);if(Math.random()<.45)debris.push({x:hp.x+rnd(-5,5),y:hp.y+rnd(-5,5)});
      const loss=e.tgt.fi===0?Math.max(.08,.25-famPatrol*.05):.25;
      const homeKids=fm.kids-fm.walk-fm.patrol;
      if(homeKids>(M.keepOne&&e.tgt.fi===0?1:0)&&Math.random()<loss){fm.kids--;if(e.tgt.fi===0){S.ownLost++;spawnLost(0,true);msg('襲撃でうちの子が逃げ出して迷子に…',1);ownLoss()}else spawnLost(e.tgt.fi,false)}
      if(fm.dur<=0){if(fm.stage>M.floor){fm.stage--;msg(tgtName(e.tgt)+'が壊されて段階'+fm.stage+'に…',1);if(e.tgt.fi===0)ownLoss()}else if(M.turf){takeHouse(e.tgt.fi);toEdge()}fm.dur=durMax(fm.stage)}}}
    if(e.raidT>14&&e.mode==='raid')toEdge()}
+  else if(e.mode==='sqgo'){const q=S.sq.find(q=>q.id===e.sq);if(!q)toEdge();else if(moveTo(e,e.sx,e.sy,A.run*.55,dt)<1.5){e.mode='den';e.hx=e.sx;e.hy=e.sy;if(q.st<1){q.st=1;q.t=SQT(q);warn('オオカミが'+lotName(q.lot)+'に住みついた！ 今なら1匹追い払うだけ','占拠')}}else if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}}
   else if(e.mode==='roam'){e.wt-=dt;if(e.wt<=0){e.wa=rnd(0,6.3);e.wt=rnd(2,4)}e.x=clamp(e.x+Math.cos(e.wa)*A.walk*.7*dt,4,MAP-4);e.y=clamp(e.y+Math.sin(e.wa)*A.walk*.7*dt,4,MAP-4);e.ang=e.wa;if(P.alive&&dist(e,P)<11&&!(M.pals&&pal.helpers>=3)){e.mode='chase';e.chase=P}}
   else if(e.mode==='leave'){const tx=e.x<C?-6:MAP+6,ty=e.y<C?-6:MAP+6;const ax=Math.min(e.x,MAP-e.x)<Math.min(e.y,MAP-e.y);moveTo(e,ax?tx:e.x,ax?e.y:ty,A.run*.8,dt);if(e.x<-4||e.y<-4||e.x>MAP+4||e.y>MAP+4){enemies.splice(i,1);if(e.lead)endParade(e,false);continue}}
   else if(e.mode==='parade'){
@@ -950,6 +980,8 @@ function buildHouse(f){
  if(f.taken){mesh(CYL,0x2e241c,g3,-3.4,2,2.6,.5,4,.5);mesh(BOXG,0xda4a3d,g3,-2.6,3.5,2.6,1.6,.9,.08);for(const [x,z] of [[2.6,2.8],[3.2,2.2],[-1.5,3.2]])mesh(BOXG,0xe8e2d0,g3,x,.12,z,.7,.14,.16).rotation.y=x}
  const p=famPos(f);g3.position.set(p.x-C,0,p.y-C);worldGroup.add(g3);return g3}
 // 敵のねぐらと見張り台
+const SQG1=()=>{const g3=new THREE.Group();mesh(ICO,0x4a4d56,g3,-1.2,.4,.3,.9,.7,.8);for(const [x,z] of [[.6,1.2],[1.4,.4],[-.2,1.6]])mesh(BOXG,0xe8e2d0,g3,x,.12,z,.7,.14,.16).rotation.y=x*2;return g3};
+const SQG2=()=>{const g3=SQG1();mesh(ICO,0x3a3d44,g3,0,.7,-.8,1.8,1.2,1.5);mesh(CYL,0x2e241c,g3,2.2,1.6,1.4,.4,3.2,.4);mesh(BOXG,0xda4a3d,g3,2.9,2.8,1.4,1.4,.8,.08);return g3};
 const DENG=()=>{const g3=new THREE.Group();mesh(ICO,0x3a3d44,g3,0,.9,-.6,2.6,1.8,2.2);mesh(ICO,0x4a4d56,g3,-2,.5,.4,1.2,.9,1.1);mesh(ICO,0x4a4d56,g3,2.1,.45,.5,1.1,.8,1);const h=mesh(DISC,0x0f0d0c,g3,0,.8,1.25,1,.8,.2,false);h.rotation.x=Math.PI/2;mesh(CYL,0x2e241c,g3,2.8,2.2,1.8,.5,4.4,.5);mesh(BOXG,0xda4a3d,g3,3.7,3.8,1.8,1.8,1,.08);for(const [x,z] of [[-1.6,2.4],[-.6,2.9],[1.2,2.6]])mesh(BOXG,0xe8e2d0,g3,x,.12,z,.8,.14,.18).rotation.y=x*2;return g3};
 const FORTG=()=>{const g3=new THREE.Group();for(const [x,z] of [[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]])mesh(BOXG,0x7a5230,g3,x,1.6,z,.28,3.2,.28);mesh(BOXG,0x8a5a32,g3,0,3.2,0,2.6,.2,2.6);for(const [x,z,w,d] of [[0,-1.2,2.6,.15],[0,1.2,2.6,.15],[-1.2,0,.15,2.6],[1.2,0,.15,2.6]])mesh(BOXG,0x7a5230,g3,x,3.65,z,w,.7,d);const r=mesh(CONE4,0xa9c94b,g3,0,4.9,0,2.2,1.2,2.2);r.rotation.y=Math.PI/4;mesh(CYL,0x6b4428,g3,0,6,0,.3,1.4,.3);mesh(BOXG,0xa9c94b,g3,.55,6.4,0,1,.55,.06);return g3};
 // 草食のねぐらは種類ごとに別の形
@@ -1008,7 +1040,8 @@ function draw(dt){
   const carrying=lost.some(l=>l.state==='follow'&&l.fam===i);
   lab(p.x,p.y,f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6,(i===0?'★':f.pid?'◆':'')+f.name+'家　'+(f.taken?'乗っ取られた':vName(f.sp,f.col)+'・'+f.kids+'匹'),f.taken?'#d9534f':i===0?'#a9c94b':'#2f2a22','#2f2a22',!f.taken&&f.dur<durMax(f.stage)?f.dur/durMax(f.stage):null,'#e8913a')});
  for(const i of emptyLots())lab(LOTS[i].x,LOTS[i].y,.5,'空き地','rgba(255,250,240,.55)','#6d6252');
- for(const d of S.dens){const l=LOTS[d.lot],v=ob('den'+d.lot,DENG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,5.4,'オオカミのねぐら','#d9534f','#fff')}
+ for(const d of S.dens){const l=LOTS[d.lot],v=ob('den'+d.lot,DENG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,5.4,'オオカミの根城','#d9534f','#fff')}
+ for(const q of S.sq){if(q.st<1)continue;const l=LOTS[q.lot],v=ob('sq'+q.lot+'_'+q.st,q.st>1?SQG2:SQG1);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,3.6,q.st>1?'オオカミが占拠中':'オオカミが住みついた','#d9534f','#fff',q.t/SQT(q),'#e8913a')}
  for(const li of S.forts){const l=LOTS[li],v=ob('fort'+li,FORTG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,7.4,'見張り台','#a9c94b','#fff')}
  // 中継地点・貯蔵庫・巣穴
  RELAYS.forEach((r,ri2)=>{const n=r.list.length;for(let k2=0;k2<Math.min(n,10);k2++){const e=r.list[k2],f=fams[e.fam];placeA(av('r'+ri2+'_'+k2,lookFor(f.sp,f.col),.55),r.x-2.5+(k2%5)*1.2,r.y+1.6+Math.floor(k2/5)*1.1,Math.PI/2)}
@@ -1075,6 +1108,8 @@ function drawMini(small){small=small===true;
   if(small)return;g.fillStyle='#efebdc';g.font=Math.round(9*u)+'px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText((i===0?'★':f.pid?'◆':'')+f.name,p.x*k,p.y*k-rr-3*u)});
  RELAYS.forEach(r2=>{g.fillStyle=r2.taken?'#da4a3d':'#8fbfd1';g.beginPath();g.arc(r2.x*k,r2.y*k,3*u,0,7);g.fill()});
  for(const d of S.dens){const l=LOTS[d.lot];g.fillStyle='#da4a3d';g.beginPath();g.moveTo(l.x*k,l.y*k-5*u);g.lineTo(l.x*k+5*u,l.y*k+4*u);g.lineTo(l.x*k-5*u,l.y*k+4*u);g.closePath();g.fill()}
+ for(const q of S.sq){if(q.st<1)continue;const l=LOTS[q.lot],r=(q.st>1?6:4.5)*u*pulse;g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.beginPath();g.arc(l.x*k,l.y*k,r,0,7);if(q.st>1){g.fillStyle='rgba(218,74,61,.5)';g.fill()}g.stroke()}
+ fams.forEach(f=>{if(!f.sg||f.taken)return;const p=famPos(f),r=7*u*pulse;g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.strokeRect(p.x*k-r,p.y*k-r,r*2,r*2)});
  for(const li of S.forts){const l=LOTS[li];g.fillStyle='#a9c94b';g.fillRect(l.x*k-2.5*u,l.y*k-2.5*u,5*u,5*u)}
  fams.forEach(f=>{if(!f.taken)return;const p=famPos(f);g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.beginPath();g.moveTo(p.x*k-5*u,p.y*k-5*u);g.lineTo(p.x*k+5*u,p.y*k+5*u);g.moveTo(p.x*k+5*u,p.y*k-5*u);g.lineTo(p.x*k-5*u,p.y*k+5*u);g.stroke()});
  g.fillStyle='#8a5a32';g.fillRect(C*k-4*u,C*k-4*u,8*u,8*u);
@@ -1092,6 +1127,7 @@ function nextText(){const f=me();
  if(!P.alive)return '倒れた…家で目を覚ますのを待つ';
  if(f.taken)return '<b>うちの家</b> を取り返す（見張りのオオカミを追い払う）';
  const atk=enemies.find(e=>!e.amb&&e.mode!=='leave'&&e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===0);if(atk)return '<b>'+atk.d.n+'</b> が うちの家 を狙っている';
+ {const q=M.turf&&S.sq.find(q=>q.st>=1);if(q)return 'オオカミが <b>'+lotName(q.lot)+'</b> '+(q.st>1?'を占拠している':'に住みついた')+'（追い払える）'}
  if(M.pals){const a=lost.filter(l=>l.state==='follow'&&!l.own).length,b=mobs.filter(m=>m.state==='follow').length;if(a+b)return '仲間 <b>'+(a+b)+'匹</b>（助っ人'+a+'・探索'+b+'）　家や巣穴で帰せる'}
  const car=lost.filter(l=>l.state==='follow');if(car.length){const nm=[...new Set(car.map(l=>l.own?'うちの家':fams[l.fam].name+'家'))];return '<b>'+esc(nm.slice(0,2).join('・'))+(nm.length>2?'ほか':'')+'</b> へ子を届ける（'+car.length+'匹）'}
  const hm=mobs.find(m=>m.state==='follow');if(hm)return '<b>'+hm.d.n+'の群れ</b> を巣穴へ連れていく';
