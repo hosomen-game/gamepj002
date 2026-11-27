@@ -114,7 +114,7 @@ button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 .zk{display:grid;grid-template-columns:5em repeat(7,minmax(0,1fr));gap:3px;font-size:11px;align-items:center}
 .zk i{display:block;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.3)}
 .zk i.no{background:rgba(239,235,220,.06) !important;border:1px dashed var(--line)}
-select{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#1b2017;color:var(--ink);width:100%}
+select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#1b2017;color:var(--ink);width:100%}
 #mini{width:100%;aspect-ratio:1;max-width:360px;justify-self:center;border-radius:10px;border:1px solid var(--line);background:#2f4a24}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mute)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:0}
@@ -169,8 +169,8 @@ select{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px sol
 ・<b>スパイ</b>（ネズミ）がいると治安が下がる。背後から近づいて捕まえる<br>
 ・<b>がれき</b>を片付ける、よその家を<b>修理</b>すると治安アップ。食べきれない食料は中央の<b>貯蔵庫</b>に寄付<br>
 ・敵に負けると家の別の子に交代。倒れた場所の敵を追い払うと救出できる<br>
-・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>Fable版</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>陣取り</b>：オオカミの行列は空き地にねぐらを作り、ねぐらは近くの家を襲う。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。親分や見張りを倒すか追い払うと取り返せる。空き地に見張り台（材料3）を建てると、ねぐらにされない。中継地点は預けた子が2匹以上いれば取られない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
-<p class="note">試作版のため通信はなく、ゴースト（半透明の動物）と他の家はこの端末の中だけで動いています。進み具合はモードごとにこのブラウザに保存されます。</p>
+・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>仲間</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>陣取り</b>：オオカミの行列は空き地にねぐらを作り、ねぐらは近くの家を襲う。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。親分や見張りを倒すか追い払うと取り返せる。空き地に見張り台（材料3）を建てると、ねぐらにされない。中継地点は預けた子が2匹以上いれば取られない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
+<p class="note">ゴースト（半透明の動物）はこの端末の中だけで動いています。オンラインでは、◆の付いた家がほかの人の家です。進み具合はこのブラウザに保存されます。</p>
 <div class="row"><button class="btn" data-close>とじる</button></div>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -180,10 +180,12 @@ select{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px sol
 const MAP=168,C=MAP/2,SAVE_KEY='nonbiri_maigo_proto_v1';
 // モード：ほそめん版（不便で厳しめ）と Fable版（列が主役・詰まない）
 const MODES={
- hosomen:{id:'hosomen',n:'ほそめん版',sub:'不便で厳しめ',desc:'今までの試作のルール。襲撃で子が減り、家の段階も下がる。立て直しの助けはない。',herdFood:false,batch:false,carry:5,scaleRaid:false,rest:false,keepOne:false,regen:false,floor:1,lowBoost:false,pals:false,turf:false},
- fable:{id:'fable',n:'Fable版',sub:'列が主役・詰まない',desc:'迷子と草食の群れが仲間になってついてくる。家の子は戦いの助っ人、草食は探索役。長く連れるほどなついて、帰すときのお礼が増える。小地図つき。襲撃は家の育ち具合に合わせた強さで、家に最低1匹残り、段階は3より下がらない。',herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
-let M=MODES.hosomen;
-const saveKey=id=>SAVE_KEY+'_'+id;
+ online:{id:'online',n:'オンライン',sub:'お隣さんの家が建つ',desc:'ほかの人の家の名前・種類・色・段階を読み込み、お隣さんとして建てる。自分の表札も登録する。通信は始めたときと家を育てたときだけ。',net:true,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true},
+ offline:{id:'offline',n:'オフライン',sub:'通信なし',desc:'通信をいっさいしない。お隣さんはこの端末の中の家族だけ。遊びの中身はオンラインと同じ。',net:false,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
+let M=MODES.offline;
+const saveKey=()=>SAVE_KEY+'_fable';// オンラインとオフラインは同じ記録を使う
+const NG_NAME=/(https?:|www\.|\.com|\.jp|\.net|[<>&"'`\\])/i;
+const cleanName=v=>{v=[...String(v||'').replace(/\s+/g,'')].slice(0,6).join('');return v&&!NG_NAME.test(v)?v:''};
 let batchN=0,batchT=-9;
 let walkPos=[];
 let pal={duck:false,hari:false,kame:false,cower:false,hariTgt:null,kameTgt:null,helpers:0};
@@ -319,14 +321,14 @@ async function netNeighbors(){const res=await fetch(netBase()+':runQuery?key='+e
   body:JSON.stringify({structuredQuery:{from:[{collectionId:NET.col}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'}],limit:40}})});
  if(!res.ok)throw new Error('読み込み http '+res.status);const mine=netId();
  return (await res.json()).filter(r=>r.document).map(r=>{const f=r.document.fields||{};return{id:r.document.name.split('/').pop(),name:f.name&&f.name.stringValue,sp:f.sp&&f.sp.stringValue,col:+(f.col&&f.col.integerValue),stage:+(f.stage&&f.stage.integerValue)}})
-  .filter(r=>r.id!==mine&&FAMNAMES.includes(r.name)&&SPM[r.sp]&&Number.isInteger(r.col)&&r.col>=0&&r.col<=6&&Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=10)}
+  .filter(r=>r.id!==mine&&typeof r.name==='string'&&cleanName(r.name)===r.name&&SPM[r.sp]&&Number.isInteger(r.col)&&r.col>=0&&r.col<=6&&Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=10)}
 function applyNeighbors(rows){const byId=new Map(rows.map(r=>[r.id,r]));let n=0;
  for(let i=1;i<fams.length;i++){const fm=fams[i],r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
  const used=new Set(fams.map(f=>f.sp+':'+f.col));
  for(const r of byId.values()){if(used.has(r.sp+':'+r.col))continue;const i=fams.findIndex((f,k)=>k>0&&!f.pid&&!f.taken);if(i<0)break;const fm=fams[i];used.delete(fm.sp+':'+fm.col);
   fm.name=r.name;fm.sp=r.sp;fm.col=r.col;fm.stage=r.stage;fm.dur=durMax(r.stage);fm.kids=Math.max(1,Math.min(fm.kids,capOf(r.stage)));fm.pid=r.id;used.add(r.sp+':'+r.col);n++}
  return n}
-async function netSync(){if(!M.pals||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
+async function netSync(){if(!M.net||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
  try{await netPut();const n=applyNeighbors(await netNeighbors());NET.status='つながっています。お隣さん '+n+'軒（◆がほかのプレイヤーの家）';if(n)msg('お隣さんが'+n+'軒、引っ越してきている（◆のついた家）')}
  catch(e){NET.status='つながっていません（'+String(e.message||e).slice(0,60)+'）'}
  NET.busy=false;const el=document.getElementById('netNote');if(el)el.textContent='お隣さん：'+NET.status}
@@ -459,7 +461,7 @@ function cutLine(e,rad){const car=lost.filter(l=>l.state==='follow');const k=car
 function openOv(id){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));document.getElementById(id).classList.add('on');overlay=id;joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};knob.style.transform=''}
 function closeOv(){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));overlay=null;save()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeOv));
-function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE ・ '+M.n;document.getElementById('netNote').textContent=M.pals?'お隣さん：'+NET.status:'';openOv('ovPause');requestAnimationFrame(drawMini)}
+function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE ・ '+M.n;document.getElementById('netNote').textContent=M.net?'お隣さん：'+NET.status:'オフライン（通信なし）';document.getElementById('bNet').style.display=M.net?'':'none';openOv('ovPause');requestAnimationFrame(drawMini)}
 document.getElementById('btnMenu').addEventListener('click',openPause);
 document.getElementById('tDis').addEventListener('pointerdown',e=>{e.preventDefault();disband()});
 document.getElementById('bHelp').addEventListener('click',()=>openOv('ovHelp'));
@@ -472,8 +474,8 @@ document.getElementById('vitals').addEventListener('click',e=>{const v=e.current
 function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){return false}}
 function showTitle(){S=null;P=null;labEnd();miniS.style.display='none';document.getElementById('tDis').style.display='none';
  const c=document.getElementById('setupCard');
- c.innerHTML='<p class="eyebrow">PROTOTYPE ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>どちらのルールで遊ぶか選んでください。進み具合はモードごとに保存されます。</p><div class="modes">'+
-  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+(hasSaveFor(m.id)?'　・つづきあり':'')+'</em><span>'+m.desc+'</span></button>').join('')+'</div>';
+ c.innerHTML='<p class="eyebrow">PROTOTYPE ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>遊び方を選んでください。遊びの中身と進み具合は、どちらも同じです。</p><div class="modes">'+
+  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+'</em><span>'+m.desc+'</span></button>').join('')+'</div>';
  c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=MODES[b.dataset.m];showSetup(hasSaveFor(M.id))});
  openOv('ovSetup')}
 function swatch(sp,c){return '<span class="sw" style="background:'+vCss(sp,c)+'"></span>'}
@@ -484,14 +486,14 @@ function showSetup(hasSave,ask){
  (hasSave?'<div class="row"><button class="btn" id="bCont">つづきから</button></div><p class="note">下で選び直して「はじめから」にすると、このモードの記録は消えます。</p>':'')+
  '<h3>どうぶつ</h3><div class="grid">'+SPECIES.map(s=>'<button class="opt'+(s.id===setupSel.sp?' on':'')+'" data-sp="'+s.id+'">'+s.n+'</button>').join('')+'</div>'+
  '<h3>いろ</h3><div class="grid">'+[0,1,2,3,4,5,6].map(i=>'<button class="opt'+(i===setupSel.col?' on':'')+'" data-col="'+i+'">'+swatch(setupSel.sp,i)+esc(vName(setupSel.sp,i))+'</button>').join('')+'</div>'+
- '<h3>家の名前</h3><select id="sName">'+FAMNAMES.map(n=>'<option'+(n===setupSel.name?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
- '<p class="note">名前は他の人にも見えるので、候補から選ぶ形にしています。</p>'+
+ '<h3>家の名前（6文字まで）</h3><input id="sName" type="text" maxlength="6" autocomplete="off" value="'+esc(setupSel.name)+'">'+
+ '<p class="note">「〇〇家」の〇〇になります。オンラインでは、ほかの人にも見えます。</p>'+
  (ask?'<p>このモードの記録を消して、はじめからにしますか？</p><div class="row"><button class="btn warn" id="bStart">消してはじめる</button><button class="btn sub" id="bNo">やめる</button></div>':
  '<div class="row"><button class="btn'+(hasSave?' sub':'')+'" id="bStart">'+(hasSave?'はじめから':'はじめる')+'</button><button class="btn sub" id="bBack">モード選択へ</button></div>');
  c.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{setupSel.sp=b.dataset.sp;showSetup(hasSave)});
  c.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{setupSel.col=+b.dataset.col;showSetup(hasSave)});
- c.querySelector('#sName').onchange=e=>{setupSel.name=e.target.value};
- c.querySelector('#bStart').onclick=()=>{if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,setupSel.name);closeOv();introHint();netSync()};
+ c.querySelector('#sName').oninput=e=>{setupSel.name=e.target.value};
+ c.querySelector('#bStart').onclick=()=>{const nm=cleanName(setupSel.name);if(!nm){msg('家の名前を1〜6文字で入れてください（記号やURLは使えません）',1);return}setupSel.name=nm;if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,nm);closeOv();introHint();netSync()};
  const bn=c.querySelector('#bNo');if(bn)bn.onclick=()=>showSetup(hasSave);
  const bb=c.querySelector('#bBack');if(bb)bb.onclick=showTitle;
  const bc=c.querySelector('#bCont');if(bc)bc.onclick=()=>{if(load()){closeOv();msg('おかえりなさい（'+M.n+'）');netSync()}};
@@ -510,7 +512,7 @@ function openHome(){
  '<p class="note">散歩すると機嫌（今 '+Math.round(f.mood)+'）が上がり、はぐれにくくなります。パトロールの子は家のまわりで敵に噛みつきます。</p><button class="btn" data-close2>とじる</button>';
  const on=(id,fn)=>{const b=c.querySelector('#'+CSS.escape(id));if(b)b.onclick=()=>{fn();openHome()}};
  on('hKid',()=>{S.food-=3;f.kids++;msg('子が生まれた！')});
- on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！');if(M.pals)netPut().catch(()=>{})});
+ on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！');if(M.net)netPut().catch(()=>{})});
  on('hFix',()=>{S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+5)});
  on('hW-',()=>{f.walk=Math.max(0,f.walk-1)});on('hW+',()=>{f.walk++});
  on('hP-',()=>{f.patrol=Math.max(0,f.patrol-1)});on('hP+',()=>{f.patrol++});

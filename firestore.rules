@@ -23,12 +23,12 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     // ---- のんびり迷子 お隣さんの表札：誰でも読める・登録と更新ができる・削除はできない ----
-    // 名前は決まった候補からだけ選べるので、自由な文字は入らない
+    // 名前は6文字まで（表示するときにゲーム側で無害化する）
     match /maigo_homes/{home} {
       function validHome(d) {
         return d.keys().hasOnly(['name', 'sp', 'col', 'stage', 'at'])
           && d.keys().hasAll(['name', 'sp', 'col', 'stage', 'at'])
-          && d.name in ['もり','かわ','やま','はな','そら','つき','ほし','くも','かぜ','いけ','のはら','こみち','あおば','ひなた','こむぎ','まめ','もも','ゆず','くるみ','みかん']
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 6
           && d.sp in ['inu','usagi','tanuki','hitsuji','kapi','shika','kitsune','risu']
           && d.col is int && d.col >= 0 && d.col <= 6
           && d.stage is int && d.stage >= 1 && d.stage <= 10
