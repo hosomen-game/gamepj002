@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>のんびり迷子 試作</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* VOICE: Anymal（イヌまみれ）と同じ、夜の森の札
+   IDEA: 前作のHUDをそのまま受け継いだ、動物たちの町の見取り図
+   PICTURE: 画面いっぱいの3Dの1マス
+   COLOUR and TYPE: Anymalの配色（苔・琥珀・血・空・薔薇）／Dela Gothic One・DotGothic16・Zen Kaku Gothic New
+   LAYOUT: 上に大きなステータス、左上に襲撃、右上に一時停止、中央に次にやること、下にお知らせ、左下スティック・右下攻撃 */
+:root{color-scheme:dark;
+  --bg:#11140f;--ink:#efebdc;--mute:#a6ad99;--panel:rgba(17,21,15,.82);--line:rgba(239,235,220,.16);
+  --moss:#a9c94b;--amber:#e8a23d;--blood:#da4a3d;--sky:#8fbfd1;--rose:#f39bb0;
+  --display:'Dela Gothic One','Hiragino Sans','Noto Sans JP',sans-serif;
+  --body:'Zen Kaku Gothic New','Hiragino Sans','Noto Sans JP',system-ui,sans-serif;
+  --mono:'DotGothic16','Hiragino Sans',ui-monospace,monospace;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 var(--body);-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
+#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;display:none;font:500 12px var(--body);padding:1px 8px;border-radius:999px;white-space:nowrap;min-width:30px;text-align:center;line-height:1.45;background:rgba(17,21,15,.72);border:1px solid var(--line)}
+.lab i{display:block;height:4px;border-radius:2px;margin:1px 0 2px}
+.lab.bare{background:none;border:0;padding:0}
+.lab.bare i{width:46px;height:6px;border:1px solid rgba(0,0,0,.6);background-clip:content-box}
+/* 上のステータス（Anymalの #vitals） */
+#vitals{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 12px);width:min(460px,calc(100% - 32px));display:grid;grid-template-columns:1fr auto;gap:4px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px 4px;text-align:left;backdrop-filter:blur(6px)}
+.vt-bars{display:grid;gap:5px;min-width:0}
+.vt{display:grid;grid-template-columns:4.2em 1fr 2.6em;align-items:center;gap:8px}
+.vt-label{font-family:var(--display);font-size:13px;letter-spacing:.04em}
+.vt-track{display:block;height:10px;border-radius:5px;background:rgba(239,235,220,.1);overflow:hidden;position:relative}
+.vt-track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(17,21,15,.55) calc(10% - 1px) 10%)}
+.vt-track i{display:block;height:100%;transition:width .15s linear}
+.vt b{font-family:var(--mono);font-weight:400;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+#chRow .vt-label{color:var(--moss)} #chBar{background:var(--moss)}
+#chRow.low .vt-label{color:var(--blood)} #chRow.low #chBar{background:var(--blood)}
+.vt.sm .vt-label{font-size:11px} .vt.sm .vt-track{height:6px} .vt.sm b{font-size:12px;color:var(--mute)}
+#fdRow .vt-label{color:var(--amber)} #fdBar{background:var(--amber)}
+#mtRow .vt-label{color:var(--rose)} #mtBar{background:var(--rose)}
+.vt-pack{display:grid;justify-items:center;align-content:center;min-width:52px;border-left:1px dashed var(--line);padding-left:12px;line-height:1.1}
+.vt-pack small{font-size:10px;color:var(--mute)}
+.vt-pack strong{font-family:var(--display);font-weight:400;font-size:26px}
+.vt-more{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.vt-more[hidden]{display:none}
+.vt-more span{display:flex;justify-content:space-between;gap:6px;font-size:12px}
+.vt-more em{font-style:normal;color:var(--mute)} .vt-more b{font-family:var(--mono);font-weight:400}
+.vt-chev{grid-column:1/-1;text-align:center;font-size:10px;color:var(--mute);line-height:1.2}
+#vitals[aria-expanded="true"] .vt-chev{font-size:0} #vitals[aria-expanded="true"] .vt-chev::after{content:"閉じる ▴";font-size:10px}
+/* 左上：襲撃（Anymalの #status） */
+#status{position:absolute;left:16px;top:calc(var(--st) + 12px);display:grid;grid-template-columns:auto auto;gap:2px 12px;align-items:baseline;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 12px 8px;pointer-events:none;backdrop-filter:blur(6px);transition:border-color .3s}
+#status.flash{border-color:var(--blood)}
+#lvNum{font-family:var(--display);font-size:15px;color:var(--amber)}
+#timeNum{font-family:var(--mono);font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
+.lv-track{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(239,235,220,.12);overflow:hidden}
+.lv-track i{display:block;height:100%;width:0;background:var(--amber)}
+#ptNum{grid-column:1/-1;font-family:var(--mono);font-size:11px;color:var(--mute);text-align:right}
+.tb{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:13px;font-weight:500;min-width:36px}
+.tb.on{background:var(--moss);color:var(--bg);border-color:var(--moss)}
+#btnMenu{position:absolute;right:16px;top:calc(var(--st) + 12px);padding:9px 14px;font-size:14px;min-width:44px;min-height:44px}
+/* 中央：次にやること・出来事（Anymalの .cmp） */
+.cmp{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:12px;pointer-events:none;white-space:nowrap;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+#nextCmp b{color:var(--moss);font-weight:700}
+#evCmp{border-color:rgba(218,74,61,.7);display:none} #evCmp b{color:var(--blood)}
+#bossCmp{display:none;flex-direction:column;align-items:stretch;gap:3px;width:min(70vw,300px);border-radius:10px}
+#bossCmp b{font-family:var(--display);font-weight:400;color:var(--blood)} #bossCmp .lv-track i{background:var(--blood)}
+/* 下：お知らせ（Anymalの #hint） */
+#hint{position:absolute;left:50%;bottom:calc(var(--sb) + 22px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:7px 16px;font-size:13px;max-width:calc(100vw - 32px);width:max-content;text-align:center;line-height:1.5;pointer-events:none;transition:opacity .35s;opacity:0}
+#hint.on{opacity:1}
+#hint.go{border-color:var(--blood);background:rgba(150,36,28,.9);color:#fff}
+/* スティックと攻撃ボタン */
+#joy{position:absolute;left:24px;bottom:calc(var(--sb) + 70px);width:120px;height:120px;border-radius:50%;background:rgba(17,21,15,.45);border:1px solid var(--line);touch-action:none}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(239,235,220,.25);border:1px solid rgba(239,235,220,.5);pointer-events:none}
+.tbtns{position:absolute;right:20px;bottom:calc(var(--sb) + 74px);display:grid;justify-items:end;gap:12px}
+#tBite{width:88px;height:88px;font-size:16px;border-radius:50%;border:1px solid rgba(239,235,220,.4);background:rgba(218,74,61,.55);font-weight:700;touch-action:none}
+#tDis{height:40px;padding:0 14px;font-size:13px;border-radius:999px;border:1px solid rgba(239,235,220,.4);background:rgba(17,21,15,.6);font-weight:700;touch-action:none;display:none}
+#miniS{position:absolute;right:16px;width:96px;height:96px;border-radius:10px;border:1px solid var(--line);background:var(--panel);pointer-events:none;display:none}
+#tCtx{min-width:72px;height:56px;padding:0 14px;font-size:14px;border-radius:999px;border:1px solid rgba(239,235,220,.4);background:rgba(169,201,75,.55);font-weight:700;touch-action:none;display:none}
+/* 画面（タイトル・一時停止など） */
+.screen{position:fixed;inset:0;display:none;place-items:center;background:rgba(9,11,8,.62);padding:calc(var(--st) + 16px) 16px calc(var(--sb) + 16px);overflow:auto}
+.screen.on{display:grid}
+.card{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 16px 40px;padding:22px 22px 20px;display:grid;gap:12px;backdrop-filter:blur(8px);grid-template-columns:minmax(0,1fr)}
+.eyebrow{margin:0;font-family:var(--mono);font-size:12px;color:var(--moss);letter-spacing:.12em}
+.card h1{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(32px,8vw,48px);line-height:1.05;text-wrap:balance}
+.card h1 small{display:block;margin-top:6px;font-size:.4em;color:var(--rose)}
+.card h2{margin:0;font-family:var(--display);font-weight:400;font-size:26px;line-height:1.1}
+.card h3{margin:4px 0 0;font-size:14px;color:var(--moss)}
+.card p{margin:0;line-height:1.7}
+.note{font-size:12px;color:var(--mute)}
+.modes{display:grid;gap:10px}
+.mode{display:grid;gap:4px;text-align:left;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:rgba(239,235,220,.05)}
+.mode b{font-family:var(--display);font-weight:400;font-size:20px}
+.mode span{font-size:13px;color:var(--mute);line-height:1.6}
+.mode em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--moss)}
+.mode:hover,.mode:focus-visible{border-color:var(--moss)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--moss);background:var(--moss);color:var(--bg);font-weight:700}
+.btn.sub{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.warn{background:var(--blood);border-color:var(--blood);color:#fff}
+.btn:disabled{opacity:.4}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.opt{font-size:13px;font-weight:500;border:1px solid var(--line);border-radius:10px;padding:8px 4px;min-height:44px;background:rgba(239,235,220,.05)}
+.opt.on{border-color:var(--moss);background:rgba(169,201,75,.18)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1px solid rgba(0,0,0,.4)}
+.mrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.mrow span{flex:1}
+.zk{display:grid;grid-template-columns:5em repeat(7,minmax(0,1fr));gap:3px;font-size:11px;align-items:center}
+.zk i{display:block;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.3)}
+.zk i.no{background:rgba(239,235,220,.06) !important;border:1px dashed var(--line)}
+select{font:inherit;font-size:16px;padding:8px;border-radius:10px;border:1px solid var(--line);background:#1b2017;color:var(--ink);width:100%}
+#mini{width:100%;aspect-ratio:1;max-width:360px;justify-self:center;border-radius:10px;border:1px solid var(--line);background:#2f4a24}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:0}
+@media(max-width:760px){#status,#btnMenu{top:var(--row2,calc(var(--st) + 128px))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas><div id="labels"></div>
+<button id="vitals" aria-expanded="false" aria-label="ステータス。タップで詳細">
+ <span class="vt-bars">
+  <span class="vt" id="chRow"><span class="vt-label">治安</span><span class="vt-track"><i id="chBar"></i></span><b id="chNum">0</b></span>
+  <span class="vt sm" id="fdRow"><span class="vt-label">食料</span><span class="vt-track"><i id="fdBar"></i></span><b id="fdNum">0</b></span>
+  <span class="vt sm" id="mtRow"><span class="vt-label">材料</span><span class="vt-track"><i id="mtBar"></i></span><b id="mtNum">0</b></span>
+ </span>
+ <span class="vt-pack"><small>子</small><strong id="kidNum">0</strong><small id="capNum">定員 0</small></span>
+ <span class="vt-more" id="vtMore" hidden></span>
+ <span class="vt-chev" aria-hidden="true">詳細 ▾</span>
+</button>
+<div id="status"><b id="lvNum">襲撃まで</b><span id="timeNum">0:00</span><span class="lv-track"><i id="lvBar"></i></span><small id="ptNum">治安 ふつう</small></div>
+<button class="tb" id="btnMenu" aria-label="一時停止">Ⅱ</button>
+<div class="cmp" id="nextCmp"></div>
+<div class="cmp" id="evCmp"></div>
+<div class="cmp" id="bossCmp"><b>ヌシのクマ</b><span class="lv-track"><i id="bossHp"></i></span></div>
+<div id="hint"></div>
+<canvas id="miniS" width="192" height="192"></canvas>
+<div id="joy"><div id="knob"></div></div>
+<div class="tbtns"><button id="tDis">解散</button><button id="tCtx"></button><button id="tBite">攻撃</button></div>
+
+<div class="screen" id="ovSetup"><div class="card" id="setupCard"></div></div>
+<div class="screen" id="ovHome"><div class="card" id="homeCard"></div></div>
+<div class="screen" id="ovZukan"><div class="card" id="zukanCard"></div></div>
+<div class="screen" id="ovPause"><div class="card">
+ <p class="eyebrow" id="pauseMode">PAUSE</p>
+ <h2>一時停止</h2>
+ <canvas id="mini" width="360" height="360"></canvas>
+ <div class="legend"><span><i style="background:#fff"></i>自分</span><span><i style="background:#e8a23d"></i>家（色は家族ごと）</span><span><i style="background:#8fbfd1"></i>中継地点</span><span><i style="background:#3b2a1c;border:1px solid #c9a26a"></i>巣穴</span><span><i style="background:#f6c445"></i>迷子</span><span><i style="background:#f39bb0"></i>うちの子</span><span><i style="background:#a9c94b"></i>草食の群れ</span><span><i style="background:#da4a3d"></i>敵・ねぐら（▲）・乗っ取り（×）</span><span><i style="background:#a9c94b"></i>見張り台</span></div>
+ <div class="row"><button class="btn" data-close>つづける</button><button class="btn sub" id="bZukan">図鑑</button><button class="btn sub" id="bHelp">遊び方</button></div>
+ <div class="row"><button class="btn sub" id="bView">視点：3D</button><button class="btn sub" id="bZi">近づく</button><button class="btn sub" id="bZo">離れる</button></div>
+ <div class="row"><button class="btn sub" id="bTitle">タイトルへ</button><button class="btn sub" id="bNet">お隣さんを読み直す</button></div>
+ <p class="note" id="netNote"></p>
+</div></div>
+<div class="screen" id="ovHelp"><div class="card">
+<h2>遊び方（試作）</h2>
+<p><b>移動</b>：左下のスティック（キーボードはWASD・矢印）<br><b>カメラ</b>：画面を横にドラッグ（Q・Eで回転）。拡大縮小と真上視点は一時停止メニューから<br><b>攻撃</b>：右下の赤いボタン（Space）。木・草むら・箱をたたくと、まれにアイテムが出る<br><b>状況のボタン</b>：攻撃の上の緑のボタン（F）。おうち・寄付・修理</p>
+<h3>やること</h3>
+<p>・食料をおうちに持ち帰ると子が増える。材料でおうちが育つ（10段階）<br>
+・<b>迷子</b>（頭に「〇〇家の子」）にふれるとついてくる。その家に届けるか、青い旗の<b>中継地点</b>に預ける<br>
+・<b>散歩</b>：おうちで子を連れ出すと機嫌が上がる。機嫌が悪いとはぐれやすい<br>
+・<b>草食の群れ</b>：カモ・ハリネズミ・カメにゆっくり近づくとついてくる。同じ種類の巣穴ならどこでも帰れる<br>
+・<b>襲撃</b>：オオカミ・ヒョウ・クマ・ライオンが家や貯蔵庫を狙う。倒すか、マップの端まで誘導すると帰っていく。地面に出る帯が突進の通り道<br>
+・<b>スパイ</b>（ネズミ）がいると治安が下がる。背後から近づいて捕まえる<br>
+・<b>がれき</b>を片付ける、よその家を<b>修理</b>すると治安アップ。食べきれない食料は中央の<b>貯蔵庫</b>に寄付<br>
+・敵に負けると家の別の子に交代。倒れた場所の敵を追い払うと救出できる<br>
+・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>Fable版</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>陣取り</b>：オオカミの行列は空き地にねぐらを作り、ねぐらは近くの家を襲う。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。親分や見張りを倒すか追い払うと取り返せる。空き地に見張り台（材料3）を建てると、ねぐらにされない。中継地点は預けた子が2匹以上いれば取られない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
+<p class="note">試作版のため通信はなく、ゴースト（半透明の動物）と他の家はこの端末の中だけで動いています。進み具合はモードごとにこのブラウザに保存されます。</p>
+<div class="row"><button class="btn" data-close>とじる</button></div>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+'use strict';
+const MAP=168,C=MAP/2,SAVE_KEY='nonbiri_maigo_proto_v1';
+// モード：ほそめん版（不便で厳しめ）と Fable版（列が主役・詰まない）
+const MODES={
+ hosomen:{id:'hosomen',n:'ほそめん版',sub:'不便で厳しめ',desc:'今までの試作のルール。襲撃で子が減り、家の段階も下がる。立て直しの助けはない。',herdFood:false,batch:false,carry:5,scaleRaid:false,rest:false,keepOne:false,regen:false,floor:1,lowBoost:false,pals:false,turf:false},
+ fable:{id:'fable',n:'Fable版',sub:'列が主役・詰まない',desc:'迷子と草食の群れが仲間になってついてくる。家の子は戦いの助っ人、草食は探索役。長く連れるほどなついて、帰すときのお礼が増える。小地図つき。襲撃は家の育ち具合に合わせた強さで、家に最低1匹残り、段階は3より下がらない。',herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
+let M=MODES.hosomen;
+const saveKey=id=>SAVE_KEY+'_'+id;
+let batchN=0,batchT=-9;
+let walkPos=[];
+let pal={duck:false,hari:false,kame:false,cower:false,hariTgt:null,kameTgt:null,helpers:0};
+const hearts=ft=>Math.min(2,Math.floor(ft/60)),HOMESICK=200,LEAVE=260;
+const cv=document.getElementById('cv'),mini=document.getElementById('mini'),g=mini.getContext('2d');
+let W=0,H=0,DPR=1,PPU=10;
+function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=innerHeight;
+ if(typeof renderer!=='undefined'){renderer.setSize(W,H,false);cam3.aspect=W/H;cam3.fov=H>W?58:42;cam3.updateProjectionMatrix();if(H>W)cam.dist=Math.min(cam.dist,30)}
+ layout()}
+// AnymalのHUDの並び：狭い画面では、襲撃と一時停止を上の枠の下に、その下に次にやることを並べる
+function layout(){const v=document.getElementById('vitals').getBoundingClientRect(),narrow=W<=760;
+ document.documentElement.style.setProperty('--row2',(v.bottom+8)+'px');
+ const st=document.getElementById('status').getBoundingClientRect();let y=(narrow?Math.max(st.bottom,v.bottom):v.bottom)+10;
+ const bm=document.getElementById('btnMenu').getBoundingClientRect();miniS.style.top=(bm.bottom+8)+'px';
+ for(const id of ['nextCmp','evCmp','bossCmp']){const el=document.getElementById(id);if(getComputedStyle(el).display==='none')continue;el.style.top=y+'px';y+=el.getBoundingClientRect().height+6}}
+addEventListener('resize',resize);
+const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const SPECIES=[
+ {id:'inu',n:'イヌ',ear:'flop'},{id:'usagi',n:'ウサギ',ear:'long'},{id:'tanuki',n:'タヌキ',ear:'round',mask:1},{id:'hitsuji',n:'ヒツジ',ear:'curl',fluffy:1},
+ {id:'kapi',n:'カピバラ',ear:'tiny'},{id:'shika',n:'シカ',ear:'antler'},{id:'kitsune',n:'キツネ',ear:'point',tail:'fluff'},{id:'risu',n:'リス',ear:'point',tail:'big'}];
+const SPM={};SPECIES.forEach(s=>SPM[s.id]=s);
+const COLORS=[{n:'ちゃいろ',c:'#b9814f'},{n:'しろ',c:'#f3eee6'},{n:'くろ',c:'#4a423d'},{n:'はいいろ',c:'#9c9ca6'},{n:'きんいろ',c:'#e2b457'},{n:'サクラ',c:'#f2a3bf'},{n:'ソーダ',c:'#79c7ea'}];
+const FAMNAMES=['もり','かわ','やま','はな','そら','つき','ほし','くも','かぜ','いけ','のはら','こみち','あおば','ひなた','こむぎ','まめ','もも','ゆず','くるみ','みかん'];
+const GHOSTNAMES=['ぽてと','ゆき','はるまき','くろまめ','わたあめ','おもち'];
+const EN={
+ wolf:{n:'オオカミ',hp:5,dmg:16,spd:9,size:1.2,col:'#8d9096',ear:'point'},
+ leo:{n:'ヒョウ',hp:9,dmg:22,spd:11,size:1.2,col:'#d9a441',ear:'round',spots:1},
+ bear:{n:'クマ',hp:24,dmg:30,spd:7,size:1.7,col:'#6b4a33',ear:'round'},
+ lion:{n:'ライオン',hp:16,dmg:26,spd:9,size:1.5,col:'#c99a5b',ear:'round',mane:1},
+ oyabun:{n:'親分オオカミ',hp:14,dmg:20,spd:6,size:1.6,col:'#5a5d66',ear:'point'},
+ boss:{n:'ヌシのクマ',hp:60,dmg:40,spd:6.5,size:3,col:'#4e3524',ear:'round',boss:1}};
+// 平和な草食モブ（巣穴まで案内する）
+const MOBS={
+ kamo:{n:'カモ',col:'#f1e3b0',ear:'none',beak:1,size:.55,spd:7.5},
+ hari:{n:'ハリネズミ',col:'#a88b6e',ear:'tiny',spikes:1,size:.5,spd:6.5},
+ kame:{n:'カメ',col:'#8fb36a',ear:'none',shell:1,size:.6,spd:5.5}};
+// 攻撃方法と速度（Anymalの値。ダメージは守るゲームの子犬と同じ0.35倍）
+// walk/stalk/run:歩き・忍び寄り・全力 crouch:予兆 lockLead:狙いが固定されるまでの残り lead:先読み cs/ct:突進の速さと時間
+// rec:外した後の隙 hitRec:当てた後の隙 crash:木に激突した後の隙 range:飛びかかる距離 orbit/dart:オオカミが回る半径と飛び込む間隔
+const AT={
+ wolf:{walk:4.5,stalk:9,run:15.5,crouch:.38,lockLead:.14,lead:.7,cs:26,ct:.34,rec:1.0,hitRec:1.0,crash:1.0,range:9,orbit:9,dart:1.7,rad:.6,dmg:17},
+ leo:{walk:4.5,stalk:9,run:16,crouch:.42,lockLead:.16,lead:.8,cs:36,ct:.36,rec:1.1,hitRec:.8,crash:2.2,range:10,rad:.7,dmg:31},
+ bear:{walk:3,stalk:5,run:10,crouch:.85,lockLead:.25,lead:.6,cs:24,ct:.7,rec:1.9,hitRec:1.1,crash:3,range:13,rad:1.4,dmg:42},
+ lion:{walk:4,stalk:8,run:15,crouch:.6,lockLead:.22,lead:.75,cs:30,ct:.45,rec:1.3,hitRec:.9,crash:2.6,range:9,rad:1.0,dmg:48},
+ oyabun:{walk:4.5,stalk:8,run:14.5,crouch:.5,lockLead:.18,lead:.75,cs:28,ct:.4,rec:1.3,hitRec:1.0,crash:2.2,range:9,rad:.9,dmg:28},
+ boss:{walk:5,stalk:9,run:13.5,crouch:.7,lockLead:.2,lead:.85,cs:32,ct:.55,rec:1.5,hitRec:.9,crash:2.6,range:11,rad:2.2,dmg:63}};
+const lerpAng=(a,b,t)=>{let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*t};
+const CAP=[3,4,5,7,8,10,12,15,17,20];
+const capOf=s=>CAP[s-1],durMax=s=>8+s*2,upCost=s=>Math.round(4*1.25**(s-1));
+
+// 土地20区画・中継地点4・貯蔵庫
+const LOTS=[];
+for(let i=0;i<8;i++){const a=i*Math.PI/4;LOTS.push({x:C+Math.cos(a)*30,y:C+Math.sin(a)*30})}
+for(let i=0;i<12;i++){const a=(15+30*i)*Math.PI/180;LOTS.push({x:C+Math.cos(a)*64,y:C+Math.sin(a)*64})}
+const RELAYS=[0,1,2,3].map(i=>{const a=(45+90*i)*Math.PI/180;return{x:C+Math.cos(a)*47,y:C+Math.sin(a)*47,list:[]}});
+const STORE={x:C,y:C};
+
+let S=null,fams=[],props=[],items=[],lost=[],enemies=[],spies=[],debris=[],ghosts=[],markers=[],tufts=[],mobs=[],burrows=[];
+let mobMsgT=0,mobGid=0;
+let P=null,trail=[],time=0,chian=0,overlay=null,shake=0,respawnT=0,zkTick=0;
+let T={};
+const key={};let joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};
+
+const famPos=f=>LOTS[f.lot];
+const me=()=>fams[0];
+
+// ---------- メッセージ ----------
+const hintEl=document.getElementById('hint');let hintT=0;
+function msg(t,bad){hintEl.textContent=t;hintEl.className='on'+(bad?' go':'');hintT=3.6}
+// ---------- 世界づくり ----------
+function okSpot(x,y,minLot,minEach,list){
+ if(x<6||y<6||x>MAP-6||y>MAP-6)return false;
+ for(const l of LOTS)if(Math.hypot(l.x-x,l.y-y)<minLot)return false;
+ for(const r of RELAYS)if(Math.hypot(r.x-x,r.y-y)<7)return false;
+ if(Math.hypot(C-x,C-y)<11)return false;
+ for(const p of list)if(Math.hypot(p.x-x,p.y-y)<minEach)return false;
+ return true}
+function buildProps(){
+ props=[];const kinds=[['tree',44],['bush',32],['box',10]];
+ for(const [k,n] of kinds){let c=0,tries=0;while(c<n&&tries<4000){tries++;const x=rnd(4,MAP-4),y=rnd(4,MAP-4);if(okSpot(x,y,8,k==='tree'?4:3,props)){props.push({has:Math.random()<.1,k,x,y,hp:k==='tree'?3:k==='box'?2:1,max:k==='tree'?3:k==='box'?2:1,cd:0,r:k==='tree'?.7:0.9,sh:0});c++}}}
+ burrows=[];const kinds2=Object.keys(MOBS);let tries2=0;
+ while(burrows.length<9&&tries2<8000){tries2++;const x=rnd(14,MAP-14),y=rnd(14,MAP-14);if(okSpot(x,y,12,5,props)&&burrows.every(b=>Math.hypot(b.x-x,b.y-y)>26)){burrows.push({x,y,kind:kinds2[burrows.length%3]});props=props.filter(p=>Math.hypot(p.x-x,p.y-y)>5)}}
+ tufts=[];for(let i=0;i<420;i++)tufts.push({x:rnd(-20,MAP+20),y:rnd(-20,MAP+20),s:rnd(.4,1),d:Math.random()<.5});
+}
+function makeGhosts(){
+ ghosts=[];const names=shuffle([...GHOSTNAMES]);
+ for(let i=0;i<3;i++){const sp=pick(SPECIES).id,col=ri(0,6);const l=pick(LOTS);
+  ghosts.push({name:names[i],sp,col,x:l.x+rnd(-5,5),y:l.y+rnd(-5,5),kids:ri(1,4),wp:null,pause:rnd(1,4),mode:'walk',trail:[],cd:rnd(5,20),ang:0,emote:0})}}
+function newGame(sp,col,name){
+ const lots=shuffle([...Array(20).keys()]);
+ const myLot=lots.splice(lots.findIndex(i=>i>=8),1)[0];
+ fams=[{name,sp,col,lot:myLot,stage:1,dur:durMax(1),kids:2,walk:0,patrol:0,mood:60}];
+ const used=new Set([sp+':'+col]);const names=shuffle(FAMNAMES.filter(n=>n!==name));
+ for(let i=0;i<9;i++){let s,c;do{s=pick(SPECIES).id;c=ri(0,6)}while(used.has(s+':'+c));used.add(s+':'+c);
+  const st=ri(1,4);fams.push({name:names[i],sp:s,col:c,lot:lots[i],stage:st,dur:durMax(st),kids:ri(2,Math.min(5,capOf(st))),walk:0,patrol:0,mood:60})}
+ S={v:1,food:3,mat:2,stock:0,bonus:0,zukan:[],ownLost:0};
+ markers=[];RELAYS.forEach(r=>r.list=[]);
+ startWorld();save();
+ msg('ようこそ '+name+'家へ！');
+}
+function startWorld(){
+ buildProps();makeGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
+ const h=famPos(me());P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
+ trail=[];for(let i=0;i<60;i++)trail.push({x:P.x,y:P.y});walkPos=[];
+ T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60};
+ if(!S.dens)S.dens=[];if(!S.forts)S.forts=[];if(!S.rTaken)S.rTaken=[0,0,0,0];RELAYS.forEach((r,i)=>r.taken=!!S.rTaken[i]);
+ for(const d of S.dens){d.par=++parId;d.t=40;const l=LOTS[d.lot],b=spawnEnemy('oyabun','den',null,{x:l.x,y:l.y});b.lead=true;b.par=d.par;b.amb=false;b.hx=l.x;b.hy=l.y;for(let k=0;k<2;k++){const w=spawnEnemy('wolf','den',null,{x:l.x+2,y:l.y});w.par=d.par;w.amb=false;w.hx=l.x+(k?3:-3);w.hy=l.y+2}}
+ fams.forEach((f,i)=>{if(f.taken)spawnGuard(i)});
+ for(let i=0;i<S.ownLost;i++)spawnLost(0,true);
+ for(let i=0;i<2;i++)spawnNpcLost();
+ updateZukan();
+ buildScene();cam.tx=P.x-C;cam.tz=P.y-C;
+}
+
+// ---------- 保存 ----------
+function save(){if(!S)return;try{localStorage.setItem(saveKey(M.id),JSON.stringify({S,fams,markers:markers.map(m=>({x:m.x,y:m.y,n:m.n})),relays:RELAYS.map(r=>r.list.map(e=>({fam:e.fam,own:e.own,left:Math.max(1,e.t-time)})))}))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(saveKey(M.id))||'null');if(!d||!d.S||!d.fams)return false;S=d.S;fams=d.fams;markers=d.markers||[];(d.relays||[]).forEach((l,i)=>{if(RELAYS[i])RELAYS[i].list=l.map(e=>({fam:e.fam,own:e.own,t:time+e.left}))});startWorld();return true}catch(e){return false}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+
+// ---------- お隣さん（Firebase）：表札（家の名前・種類・色・段階）だけを共有する ----------
+const NET={projectId:'anymal-2bca7',apiKey:'AIzaSyAcDZhUCUujhAWw92UIqdeKPPLk7MVs7AE',col:'maigo_homes',status:'まだつないでいません',busy:false};
+const netBase=()=>'https://firestore.googleapis.com/v1/projects/'+NET.projectId+'/databases/(default)/documents';
+function netId(){try{let id=localStorage.getItem('nonbiri_maigo_id');if(!id){id=Date.now().toString(36)+Math.random().toString(36).slice(2,12);localStorage.setItem('nonbiri_maigo_id',id)}return id}catch(e){return null}}
+async function netPut(){const id=netId(),f=me();if(!id||!f)throw new Error('保存できない端末');
+ const res=await fetch(netBase()+':commit?key='+encodeURIComponent(NET.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({writes:[{update:{name:'projects/'+NET.projectId+'/databases/(default)/documents/'+NET.col+'/'+id,fields:{name:{stringValue:f.name},sp:{stringValue:f.sp},col:{integerValue:String(f.col)},stage:{integerValue:String(f.stage)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]})});
+ if(!res.ok)throw new Error('登録 http '+res.status)}
+async function netNeighbors(){const res=await fetch(netBase()+':runQuery?key='+encodeURIComponent(NET.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({structuredQuery:{from:[{collectionId:NET.col}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'}],limit:40}})});
+ if(!res.ok)throw new Error('読み込み http '+res.status);const mine=netId();
+ return (await res.json()).filter(r=>r.document).map(r=>{const f=r.document.fields||{};return{id:r.document.name.split('/').pop(),name:f.name&&f.name.stringValue,sp:f.sp&&f.sp.stringValue,col:+(f.col&&f.col.integerValue),stage:+(f.stage&&f.stage.integerValue)}})
+  .filter(r=>r.id!==mine&&FAMNAMES.includes(r.name)&&SPM[r.sp]&&Number.isInteger(r.col)&&r.col>=0&&r.col<=6&&Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=10)}
+function applyNeighbors(rows){const byId=new Map(rows.map(r=>[r.id,r]));let n=0;
+ for(let i=1;i<fams.length;i++){const fm=fams[i],r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
+ const used=new Set(fams.map(f=>f.sp+':'+f.col));
+ for(const r of byId.values()){if(used.has(r.sp+':'+r.col))continue;const i=fams.findIndex((f,k)=>k>0&&!f.pid&&!f.taken);if(i<0)break;const fm=fams[i];used.delete(fm.sp+':'+fm.col);
+  fm.name=r.name;fm.sp=r.sp;fm.col=r.col;fm.stage=r.stage;fm.dur=durMax(r.stage);fm.kids=Math.max(1,Math.min(fm.kids,capOf(r.stage)));fm.pid=r.id;used.add(r.sp+':'+r.col);n++}
+ return n}
+async function netSync(){if(!M.pals||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
+ try{await netPut();const n=applyNeighbors(await netNeighbors());NET.status='つながっています。お隣さん '+n+'軒（◆がほかのプレイヤーの家）';if(n)msg('お隣さんが'+n+'軒、引っ越してきている（◆のついた家）')}
+ catch(e){NET.status='つながっていません（'+String(e.message||e).slice(0,60)+'）'}
+ NET.busy=false;const el=document.getElementById('netNote');if(el)el.textContent='お隣さん：'+NET.status}
+// ---------- 生成 ----------
+function spawnItem(x,y,k){items.push({x:x+rnd(-.8,.8),y:y+rnd(-.8,.8),k,t:0})}
+function dropChance(){return (.35+chian*.005)*.1}
+function spawnLost(fi,own,x,y){
+ if(x===undefined){let tries=0;do{x=rnd(8,MAP-8);y=rnd(8,MAP-8);tries++}while(tries<50&&(Math.hypot(x-famPos(fams[fi]).x,y-famPos(fams[fi]).y)<30||(P&&Math.hypot(x-P.x,y-P.y)<14)))}
+ lost.push({fam:fi,own:!!own,x,y,state:'wander',ang:rnd(0,6.3),t:rnd(0,3),life:own?300:rnd(160,240),ft:0});
+}
+function spawnNpcLost(){const c=fams.map((f,i)=>i).filter(i=>i>0&&fams[i].kids>1&&!fams[i].taken);if(!c.length)return;const i=pick(c);fams[i].kids--;spawnLost(i,false)}
+function edgePoint(){const s=ri(0,3),t=rnd(10,MAP-10);return s===0?{x:t,y:-2}:s===1?{x:MAP+2,y:t}:s===2?{x:t,y:MAP+2}:{x:-2,y:t}}
+function spawnEnemy(type,mode,tgt,pt){const d=EN[type];pt=pt||edgePoint();const e={type,d,x:pt.x,y:pt.y,hp:d.hp,mode,tgt,chase:null,chaseT:0,atkCd:1,wind:0,dash:0,wdx:0,wdy:0,hit:0,raidT:0,tick:1.5,flash:0,taunt:0,amb:mode==='roam',ang:0,wa:rnd(0,6.3),wt:0};enemies.push(e);return e}
+function raidTarget(){if(S.stock>0&&Math.random()<Math.min(.6,S.stock/40))return{kind:'store'};const ok=fams.map((f,i)=>i).filter(i=>!fams[i].taken);if(!ok.length)return{kind:'store'};return{kind:'house',fi:ok.includes(0)&&Math.random()<.4?0:pick(ok)}}
+function tgtPos(t){return t.kind==='store'?STORE:famPos(fams[t.fi])}
+function tgtName(t){return t.kind==='store'?'貯蔵庫':(t.fi===0?'うちの家':fams[t.fi].name+'家')}
+function startRaid(){
+ let n,pool;if(M.scaleRaid){const st=me().stage;n=1;pool=st<=2?['wolf']:st<=4?['wolf','wolf','leo']:st<=6?['wolf','leo','lion']:['wolf','leo','bear','lion']}else{n=1+(chian<30?1:0);pool=chian<40?['wolf','wolf','leo','bear','lion']:['wolf','leo','leo','bear','lion','lion']}
+ const t=raidTarget();let names=[];
+ for(let i=0;i<n;i++){const ty=pick(pool);spawnEnemy(ty,'go',t);names.push(EN[ty].n)}
+ warn(names.join('と')+'が'+tgtName(t)+'に向かっている！');
+}
+let warnT=0;function warn(t){const w=document.getElementById('evCmp');w.innerHTML='<b>襲撃</b> '+esc(t);w.style.display='flex';warnT=6;document.getElementById('status').classList.add('flash');layout()}
+
+// ---------- 治安 ----------
+function ownLoss(){S.lossStreak=(S.lossStreak||0)+1;if(M.rest&&S.lossStreak>=2){S.lossStreak=0;T.raid+=240;T.raidMax=T.raid;msg('続けてやられた…しばらく襲撃はお休みみたい')}}
+// ---------- 敵の行列（Fable版）：すれ違うと仲間を引き抜く。親分を倒すと解放 ----------
+let parId=0,stealCd=0;
+function startParade(){const tk=RELAYS.filter(r=>r.taken),a=M.turf&&tk.length?(r=>({x:r.x,y:r.y}))(pick(tk)):edgePoint(),id=++parId;let b={x:MAP-a.x,y:MAP-a.y};if(a.x>0&&a.x<MAP&&a.y>0&&a.y<MAP)b=edgePoint();
+ const ld=spawnEnemy('oyabun','parade',null,a);ld.lead=true;ld.par=id;ld.px=b.x;ld.py=b.y;ld.amb=false;
+ if(M.turf&&S.dens.length<3){const el=emptyLots();if(el.length){ld.denLot=pick(el);ld.px=LOTS[ld.denLot].x;ld.py=LOTS[ld.denLot].y}}
+ let prev=ld;for(let k=0;k<ri(3,4);k++){const w=spawnEnemy('wolf','parade',null,{x:a.x,y:a.y});w.par=id;w.prev=prev;w.amb=false;prev=w}
+ const cand=fams.map((f,i)=>i).filter(i=>i>0&&fams[i].kids>1);for(let k=0;k<ri(1,2)&&cand.length;k++){const fi=cand.splice(ri(0,cand.length-1),1)[0];fams[fi].kids--;lost.push({fam:fi,own:false,x:a.x,y:a.y,state:'captive',cap:id,ang:0,t:0,life:200,ft:0})}
+ warn(ld.denLot!=null?'オオカミの行列が空き地を狙っている！ 着く前に親分を倒そう':'オオカミの行列が通る！ 仲間を引き抜かれないように')}
+function endParade(ld,freed){if(ld.ended)return;ld.ended=true;if(S.dens.some(d=>d.par===ld.par)){S.dens=S.dens.filter(d=>d.par!==ld.par);msg('オオカミのねぐらがなくなった！ 空き地に戻った');S.bonus=Math.min(30,S.bonus+4);sceneDirty=true}
+ const cap=lost.filter(l=>l.state==='captive'&&l.cap===ld.par);
+ for(const e of enemies)if(e.par===ld.par&&e!==ld){e.mode='leave';e.chase=null;e.as=null}
+ if(freed){for(const l of cap){l.state='wander';l.cap=0;l.ft=0;l.noJoin=.6;l.t=2;l.life=240;l.x=clamp(l.x+rnd(-3,3),4,MAP-4);l.y=clamp(l.y+rnd(-3,3),4,MAP-4)}if(cap.length)msg('親分を倒した！ 捕まっていた子が'+cap.length+'匹、解放された');S.bonus=Math.min(30,S.bonus+3)}
+ else{let n=0;for(const l of cap){n++;if(l.own){l.state='wander';l.cap=0;l.ft=0;l.life=300;l.x=rnd(10,MAP-10);l.y=rnd(10,MAP-10)}else{fams[l.fam].kids++;lost.splice(lost.indexOf(l),1)}}if(n)msg('行列は'+n+'匹を連れたまま去っていった…（お礼はもらえない）',1)}}
+function paradeStep(dt){if(stealCd>0)stealCd-=dt;const mem=enemies.filter(e=>e.par&&e.mode==='parade');
+ if(mem.length&&P.alive&&stealCd<=0){const l=lost.find(l=>l.state==='follow'&&mem.some(e=>dist(e,l)<3));
+  if(l){const e=mem.find(e=>dist(e,l)<3);l.state='captive';l.cap=e.par;l.ft=0;stealCd=1.2;msg((l.own?'うちの子':fams[l.fam].name+'家の子')+'が行列に引き抜かれた！',1)}
+  const fm=mobs.filter(m=>m.state==='follow');if(fm.some(m=>mem.some(e=>dist(e,m)<3.5))){for(const m of fm){m.state='flee';m.ang=rnd(0,6.3);m.t=1.6;m.ft=0}msg('草食の仲間が行列に驚いて散らばった',1)}}
+ // 捕まった子は行列の最後尾についていく
+ const pars=new Set(lost.filter(l=>l.state==='captive').map(l=>l.cap));
+ for(const id of pars){const cap=lost.filter(l=>l.state==='captive'&&l.cap===id),all=enemies.filter(e=>e.par===id);
+  if(!all.length){for(const l of cap){l.state='wander';l.cap=0;l.t=2}continue}
+  const line=all.filter(e=>e.mode==='parade'&&!e.lead);let prev=line.length?line.reduce((a,b)=>{let n=0,x=b;while(x.prev&&n<9){x=x.prev;n++}return n>a.n?{e:b,n}:a},{e:line[0],n:-1}).e:all.find(e=>e.lead&&e.mode==='parade');if(!prev)continue;
+  for(const l of cap){const dx=prev.x-l.x,dy=prev.y-l.y,d=Math.hypot(dx,dy);if(d>1.6){const st=Math.min(d-1.6,Math.max(8,d*2.5)*dt);l.x+=dx/d*st;l.y+=dy/d*st;l.ang=Math.atan2(dy,dx)}prev=l}}
+ T.parade-=dt;if(T.parade<=0){T.parade=rnd(130,190);if(!enemies.some(e=>e.par||e.d.boss))startParade()}}
+// ---------- 陣取り（Fable版）：空き地のねぐら・家の乗っ取り・中継地点・見張り台 ----------
+let sceneDirty=false;
+const emptyLots=()=>LOTS.map((l,i)=>i).filter(i=>!fams.some(f=>f.lot===i)&&!S.dens.some(d=>d.lot===i)&&!S.forts.includes(i));
+const backMode=e=>e.hx!==undefined?'den':e.par?'parade':e.amb?'roam':'go';
+function makeDen(ld){const lot=ld.denLot,l=LOTS[lot];S.dens.push({lot,par:ld.par,t:50});ld.mode='den';ld.hx=l.x;ld.hy=l.y;let k=0;
+ for(const e of enemies)if(e.par===ld.par&&e!==ld&&e.mode!=='leave'){const a=k++*2.1;e.mode='den';e.chase=null;e.hx=l.x+Math.cos(a)*3.5;e.hy=l.y+Math.sin(a)*3}
+ warn('オオカミが空き地にねぐらを作った！ 親分を倒すと取り返せる');sceneDirty=true}
+function spawnGuard(fi){const p=famPos(fams[fi]),w=spawnEnemy('wolf','den',null,{x:p.x+2,y:p.y+3});w.amb=false;w.hx=p.x;w.hy=p.y+3.5;w.guardFam=fi;return w}
+function takeHouse(fi){const fm=fams[fi];if(fm.taken)return;fm.taken=true;fm.cheerT=0;spawnGuard(fi);
+ if(fi===0){fm.patrol=0;msg('うちの家が乗っ取られた！ 家族は貯蔵庫に避難した。見張りのオオカミを追い払って取り返そう',1)}else msg(fm.name+'家が乗っ取られた… 家族は貯蔵庫に避難した',1)}
+function turfStep(dt){
+ fams.forEach((fm,i)=>{if(fm.taken&&!enemies.some(e=>e.guardFam===i&&e.mode!=='leave')){fm.taken=false;fm.dur=durMax(fm.stage);S.bonus=Math.min(30,S.bonus+4);if(i===0)msg('うちの家を取り返した！ 家族が戻ってきた');else{S.food+=2;msg(fm.name+'家を取り返した！ お礼に食料2')}}});
+ for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(50,75);if(enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<2){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
+   if(best>=0){spawnEnemy('wolf','go',{kind:'house',fi:best},{x:l.x,y:l.y});msg('ねぐらからオオカミが'+(best===0?'うちの家':fams[best].name+'家')+'へ向かった',1)}}}}
+ T.evac-=dt;if(T.evac<=0){T.evac=60;let hungry=0;for(const fm of fams)if(fm.taken){if(S.stock>0)S.stock--;else if(fm.kids>1){fm.kids--;hungry++}}if(hungry)msg('貯蔵庫の食料が足りず、避難中の家族が'+hungry+'匹減った…（寄付で防げる）',1)}
+ // 中継地点：守りが2匹未満だと、行列に取られる
+ const mem=enemies.filter(e=>e.par&&e.mode==='parade');
+ RELAYS.forEach((r,i)=>{
+  if(!r.taken&&r.list.length<2&&mem.some(e=>dist(e,r)<5)){r.taken=true;S.rTaken[i]=1;for(const e of r.list){fams[e.fam].kids++;if(e.own)S.ownLost--}r.list=[];msg('中継地点が行列に取られた！ 助っ人3匹を連れて行くと取り返せる',1)}})}
+function calcChian(){
+ const st=fams.reduce((a,f)=>a+f.stage,0);
+ const v=st*.6+Math.min(20,S.stock*.5)+S.bonus-spies.length*10-debris.length*1.5-(M.turf?S.dens.length*6+fams.filter(f=>f.taken).length*4+RELAYS.filter(r=>r.taken).length*3-S.forts.length*3:0);
+ return clamp(Math.round(v),0,100)}
+
+// ---------- 入力 ----------
+addEventListener('keydown',e=>{key[e.code]=true;if((e.code==='Escape'||e.code==='KeyP')&&S){if(overlay==='ovPause')closeOv();else if(!overlay)openPause();return}if(overlay)return;if(e.code==='Space'){e.preventDefault();doLunge()}if(e.code==='KeyF')doCtx();if(e.code==='KeyG')disband();if(e.code==='KeyZ'&&S)openZukan()});
+addEventListener('keyup',e=>{key[e.code]=false});
+let camDrag=null;
+cv.addEventListener('pointerdown',e=>{if(overlay||camDrag)return;camDrag={id:e.pointerId,x:e.clientX};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(camDrag&&e.pointerId===camDrag.id){if(cam.view==='3d')cam.yaw-=(e.clientX-camDrag.x)*.006;camDrag.x=e.clientX}});
+const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');
+function joySet(e){const r=46,dx=e.clientX-joy.ox,dy=e.clientY-joy.oy,d=Math.hypot(dx,dy),m=d>r?r/d:1;knob.style.transform='translate('+dx*m+'px,'+dy*m+'px)';joy.dx=dx*m/r;joy.dy=dy*m/r}
+joyEl.addEventListener('pointerdown',e=>{if(overlay)return;const b=joyEl.getBoundingClientRect();joy={on:true,id:e.pointerId,ox:b.left+b.width/2,oy:b.top+b.height/2,dx:0,dy:0};joyEl.setPointerCapture(e.pointerId);joySet(e)});
+joyEl.addEventListener('pointermove',e=>{if(joy.on&&e.pointerId===joy.id)joySet(e)});
+const joyUp=e=>{if(e.pointerId!==joy.id)return;joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};knob.style.transform=''};
+joyEl.addEventListener('pointerup',joyUp);joyEl.addEventListener('pointercancel',joyUp);
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
+addEventListener('wheel',e=>{zoom(e.deltaY>0?1.1:1/1.1)},{passive:true});
+function zoom(f){if(cam.view==='3d')cam.dist=clamp(cam.dist*f,14,80);else cam.zoom2=clamp(cam.zoom2*f,12,110)}
+const endJoy=e=>{if(camDrag&&e.pointerId===camDrag.id)camDrag=null};
+cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+const actBtn=document.getElementById('tBite'),ctxBtn=document.getElementById('tCtx');
+actBtn.addEventListener('pointerdown',e=>{e.preventDefault();doLunge()});
+ctxBtn.addEventListener('pointerdown',e=>{e.preventDefault();doCtx()});
+function inputDir(){let x=joy.dx,y=joy.dy;if(key.KeyA||key.ArrowLeft)x-=1;if(key.KeyD||key.ArrowRight)x+=1;if(key.KeyW||key.ArrowUp)y-=1;if(key.KeyS||key.ArrowDown)y+=1;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}const w=toWorld(x,y);return{x:w.x,y:w.y,l:Math.min(1,l)}}
+function doLunge(){if(!P||!P.alive||P.cd>0||overlay)return;const d=inputDir();let dx=Math.cos(P.ang),dy=Math.sin(P.ang);if(d.l>.2){dx=d.x/d.l;dy=d.y/d.l}P.lunge=.2;P.ldx=dx;P.ldy=dy;P.cd=.24;P.lastL=time;P.hit=new Set();P.ang=Math.atan2(dy,dx)}
+
+// ---------- 状況ボタン ----------
+let ctxAct=null;
+function findCtx(){
+ if(!P||!P.alive)return null;
+ if(M.pals){const car=lost.filter(l=>l.state==='follow'&&!l.own);
+  for(let i=1;i<fams.length;i++){const mine=car.filter(l=>l.fam===i);if(mine.length&&!fams[i].taken&&dist(P,famPos(fams[i]))<7)return{l:fams[i].name+'家に帰す',f:()=>returnKids(i,mine)}}
+  if(car.length)for(const r of RELAYS)if(!r.taken&&dist(P,r)<5)return{l:'預ける',f:()=>{for(const l of car){r.list.push({fam:l.fam,own:false,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1)}S.food+=car.length;msg('中継地点に'+car.length+'匹預けた。お礼に食料'+car.length+'（なつき分はなし）')}};
+  const fm=mobs.filter(m=>m.state==='follow');if(fm.length)for(const b of burrows){const mine=fm.filter(m=>m.kind===b.kind);if(mine.length&&dist(P,b)<7)return{l:'巣穴に帰す',f:()=>returnMobs(b,mine)}}}
+ if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(pal.helpers<3){msg('助っ人が3匹いると取り返せる（今 '+pal.helpers+'匹）');return}r.taken=false;S.rTaken[i]=0;S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
+  for(const li of emptyLots())if(dist(P,LOTS[li])<5)return{l:'見張り台（材料3）',f:()=>{if(S.mat<3){msg('材料が3つ要る（今 '+S.mat+'）');return}S.mat-=3;S.forts.push(li);msg('見張り台を建てた。ここはねぐらにされない。治安アップ')}}}
+ const h=famPos(me());if(dist(P,h)<6&&!me().taken)return{l:'おうち',f:openHome};
+ if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{S.food--;S.stock++;S.bonus=Math.min(30,S.bonus+.5);msg('貯蔵庫に食料を寄付した（貯蔵 '+S.stock+'）')}};
+ for(let i=1;i<fams.length;i++){const f=fams[i];if(f.dur<durMax(f.stage)&&dist(P,famPos(f))<6){return{l:S.mat>0?'修理する':'修理（材料なし）',f:()=>{if(S.mat<1){msg('材料が足りない');return}S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+4);S.bonus=Math.min(30,S.bonus+1.5);msg(f.name+'家を修理した。治安アップ')}}}}
+ return null}
+function doCtx(){if(ctxAct&&!overlay)ctxAct.f()}
+function returnKids(fi,list){const fm=fams[fi];let food=0,mat=0,h=0;for(const l of list){food+=1+hearts(l.ft);h+=hearts(l.ft);if(Math.random()<.6)mat++;fm.kids++;lost.splice(lost.indexOf(l),1)}
+ const mul=1;S.food+=food;S.mat+=mat;S.bonus=Math.min(30,S.bonus+list.length);
+ msg(fm.name+'家に'+list.length+'匹帰した！ お礼に食料'+food+(mat?'・材料'+mat:'')+(h?'（なつき+'+h+'）':'')+(mul>1?'　まとめて×'+mul:''))}
+function returnMobs(b,list){let food=0;const grps=new Set();for(const m of list){food+=1+(m.ft>=120?1:0);m.bur=burrows.indexOf(b);m.state='home';m.fade=.9;grps.add(m.grp);S.bonus=Math.min(30,S.bonus+.8)}
+ let mat=0;for(const gid of grps)if(!mobs.some(o=>o.grp===gid&&o.state!=='home')){mat++;S.guided++}
+ S.food+=food;S.mat+=mat;msg(MOBS[b.kind].n+'を'+list.length+'匹、巣穴に帰した！ 食料'+food+(mat?'・材料'+mat:''))}
+function disband(){if(!M.pals||!P||!P.alive||overlay)return;const car=lost.filter(l=>l.state==='follow'&&!l.own),fm=mobs.filter(m=>m.state==='follow');if(!car.length&&!fm.length)return;
+ let food=0;for(const l of car){food+=Math.floor((1+hearts(l.ft))/2);fams[l.fam].kids++;lost.splice(lost.indexOf(l),1)}
+ for(const m of fm){m.state='home';m.fade=1.5;m.self=1;let bb=m.bur,bd=1e9;burrows.forEach((b,i)=>{if(b.kind===m.kind&&dist(b,m)<bd){bd=dist(b,m);bb=i}});m.bur=bb;if(m.ft>=120)food++}
+ S.food+=food;msg('解散した。みんな自分で帰っていった（お礼は半分：食料'+food+'）')}
+// 敵の突進が列に当たると、そこから後ろが散らばる
+function cutLine(e,rad){const car=lost.filter(l=>l.state==='follow');const k=car.findIndex(l=>dist(l,e)<rad+.7);
+ if(k>=0){const cut=car.slice(k);for(const l of cut){if(M.turf){let bd=1e9;for(const r of RELAYS)if(!r.taken&&dist(r,l)<bd){bd=dist(r,l);l.rally=r}}l.state='wander';l.ft=0;l.noJoin=2.5;l.ang=rnd(0,6.3);l.t=3;l.x=clamp(l.x+rnd(-4,4),4,MAP-4);l.y=clamp(l.y+rnd(-4,4),4,MAP-4)}msg('突進で列が切れた！ '+cut.length+'匹が散らばった（なつきは最初から）',1)}
+ const fm=mobs.filter(m=>m.state==='follow');if(fm.some(m=>dist(m,e)<rad+.6)){for(const m of fm){m.state='flee';m.ang=Math.atan2(m.y-e.y,m.x-e.x)+rnd(-.6,.6);m.t=1.6;m.ft=0}msg('突進で草食の仲間が散らばった',1)}}
+
+// ---------- オーバーレイ ----------
+function openOv(id){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));document.getElementById(id).classList.add('on');overlay=id;joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};knob.style.transform=''}
+function closeOv(){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));overlay=null;save()}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeOv));
+function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE ・ '+M.n;document.getElementById('netNote').textContent=M.pals?'お隣さん：'+NET.status:'';openOv('ovPause');requestAnimationFrame(drawMini)}
+document.getElementById('btnMenu').addEventListener('click',openPause);
+document.getElementById('tDis').addEventListener('pointerdown',e=>{e.preventDefault();disband()});
+document.getElementById('bHelp').addEventListener('click',()=>openOv('ovHelp'));
+document.getElementById('bZukan').addEventListener('click',()=>openZukan());
+document.getElementById('bView').addEventListener('click',e=>{cam.view=cam.view==='3d'?'2d':'3d';e.target.textContent=cam.view==='3d'?'視点：3D':'視点：真上'});
+document.getElementById('bZi').addEventListener('click',()=>zoom(1/1.2));document.getElementById('bZo').addEventListener('click',()=>zoom(1.2));
+document.getElementById('bTitle').addEventListener('click',()=>{save();showTitle()});
+document.getElementById('bNet').addEventListener('click',()=>{document.getElementById('netNote').textContent='お隣さん：つないでいます…';netSync()});
+document.getElementById('vitals').addEventListener('click',e=>{const v=e.currentTarget,on=v.getAttribute('aria-expanded')!=='true';v.setAttribute('aria-expanded',on);document.getElementById('vtMore').hidden=!on;hud()});
+function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){return false}}
+function showTitle(){S=null;P=null;labEnd();miniS.style.display='none';document.getElementById('tDis').style.display='none';
+ const c=document.getElementById('setupCard');
+ c.innerHTML='<p class="eyebrow">PROTOTYPE ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>どちらのルールで遊ぶか選んでください。進み具合はモードごとに保存されます。</p><div class="modes">'+
+  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+(hasSaveFor(m.id)?'　・つづきあり':'')+'</em><span>'+m.desc+'</span></button>').join('')+'</div>';
+ c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=MODES[b.dataset.m];showSetup(hasSaveFor(M.id))});
+ openOv('ovSetup')}
+function swatch(sp,c){return '<span class="sw" style="background:'+vCss(sp,c)+'"></span>'}
+let setupSel={sp:'inu',col:0,name:FAMNAMES[0]};
+function showSetup(hasSave,ask){
+ const c=document.getElementById('setupCard');
+ c.innerHTML='<p class="eyebrow">'+M.n+' ・ '+M.sub+'</p><h2>'+(hasSave?'つづきから遊べます':'家族をつくる')+'</h2>'+
+ (hasSave?'<div class="row"><button class="btn" id="bCont">つづきから</button></div><p class="note">下で選び直して「はじめから」にすると、このモードの記録は消えます。</p>':'')+
+ '<h3>どうぶつ</h3><div class="grid">'+SPECIES.map(s=>'<button class="opt'+(s.id===setupSel.sp?' on':'')+'" data-sp="'+s.id+'">'+s.n+'</button>').join('')+'</div>'+
+ '<h3>いろ</h3><div class="grid">'+[0,1,2,3,4,5,6].map(i=>'<button class="opt'+(i===setupSel.col?' on':'')+'" data-col="'+i+'">'+swatch(setupSel.sp,i)+esc(vName(setupSel.sp,i))+'</button>').join('')+'</div>'+
+ '<h3>家の名前</h3><select id="sName">'+FAMNAMES.map(n=>'<option'+(n===setupSel.name?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
+ '<p class="note">名前は他の人にも見えるので、候補から選ぶ形にしています。</p>'+
+ (ask?'<p>このモードの記録を消して、はじめからにしますか？</p><div class="row"><button class="btn warn" id="bStart">消してはじめる</button><button class="btn sub" id="bNo">やめる</button></div>':
+ '<div class="row"><button class="btn'+(hasSave?' sub':'')+'" id="bStart">'+(hasSave?'はじめから':'はじめる')+'</button><button class="btn sub" id="bBack">モード選択へ</button></div>');
+ c.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{setupSel.sp=b.dataset.sp;showSetup(hasSave)});
+ c.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{setupSel.col=+b.dataset.col;showSetup(hasSave)});
+ c.querySelector('#sName').onchange=e=>{setupSel.name=e.target.value};
+ c.querySelector('#bStart').onclick=()=>{if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,setupSel.name);closeOv();introHint();netSync()};
+ const bn=c.querySelector('#bNo');if(bn)bn.onclick=()=>showSetup(hasSave);
+ const bb=c.querySelector('#bBack');if(bb)bb.onclick=showTitle;
+ const bc=c.querySelector('#bCont');if(bc)bc.onclick=()=>{if(load()){closeOv();msg('おかえりなさい（'+M.n+'）');netSync()}};
+ openOv('ovSetup');
+}
+function introHint(){msg('目的は、家族を増やしておうちを育てること。迷子を見つけたら、その家か中継地点へ届けよう')}
+function openHome(){
+ const f=me(),cap=capOf(f.stage),home=f.kids-f.walk-f.patrol,c=document.getElementById('homeCard');
+ const cost=upCost(f.stage);
+ c.innerHTML='<h2>'+esc(f.name)+'家</h2><p>段階 '+f.stage+'/10　耐久 '+f.dur+'/'+durMax(f.stage)+'<br>子 '+f.kids+'匹（定員 '+cap+'）　おうちにいる子 '+home+'匹<br>食料 '+S.food+'　材料 '+S.mat+'</p>'+
+ '<div class="mrow"><span>子を増やす（食料3）</span><button class="btn" id="hKid"'+(S.food<3||f.kids>=cap?' disabled':'')+'>増やす</button></div>'+
+ '<div class="mrow"><span>家を育てる（材料'+cost+'）</span><button class="btn" id="hUp"'+(S.mat<cost||f.stage>=10?' disabled':'')+'>育てる</button></div>'+
+ '<div class="mrow"><span>修理する（材料1・耐久+5）</span><button class="btn" id="hFix"'+(S.mat<1||f.dur>=durMax(f.stage)?' disabled':'')+'>修理</button></div>'+
+ '<div class="mrow"><span>散歩に連れていく：'+f.walk+'匹</span><button class="btn sub" id="hW-">−</button><button class="btn sub" id="hW+"'+(home<1||f.walk>=6?' disabled':'')+'>＋</button></div>'+
+ '<div class="mrow"><span>パトロール：'+f.patrol+'匹</span><button class="btn sub" id="hP-">−</button><button class="btn sub" id="hP+"'+(home<1||f.patrol>=4?' disabled':'')+'>＋</button></div>'+
+ '<p class="note">散歩すると機嫌（今 '+Math.round(f.mood)+'）が上がり、はぐれにくくなります。パトロールの子は家のまわりで敵に噛みつきます。</p><button class="btn" data-close2>とじる</button>';
+ const on=(id,fn)=>{const b=c.querySelector('#'+CSS.escape(id));if(b)b.onclick=()=>{fn();openHome()}};
+ on('hKid',()=>{S.food-=3;f.kids++;msg('子が生まれた！')});
+ on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！');if(M.pals)netPut().catch(()=>{})});
+ on('hFix',()=>{S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+5)});
+ on('hW-',()=>{f.walk=Math.max(0,f.walk-1)});on('hW+',()=>{f.walk++});
+ on('hP-',()=>{f.patrol=Math.max(0,f.patrol-1)});on('hP+',()=>{f.patrol++});
+ c.querySelector('[data-close2]').onclick=closeOv;
+ openOv('ovHome');
+}
+function openZukan(){
+ const set=new Set(S.zukan),c=document.getElementById('zukanCard');
+ c.innerHTML='<h2>図鑑 '+set.size+'/'+(SPECIES.length*7)+'</h2><p class="note">近くで見かけた種類×色が記録されます。</p><div class="zk">'+
+ SPECIES.map(s2=>'<span>'+s2.n+'</span>'+[0,1,2,3,4,5,6].map(i=>'<i title="'+esc(vName(s2.id,i))+'" class="'+(set.has(s2.id+':'+i)?'':'no')+'" style="background:'+vCss(s2.id,i)+'"></i>').join('')).join('')+'</div><p></p><button class="btn" data-close3>とじる</button>';
+ c.querySelector('[data-close3]').onclick=closeOv;openOv('ovZukan');
+}
+function seen(sp,col){const k=sp+':'+col;if(!S.zukan.includes(k)){S.zukan.push(k);msg('図鑑に登録：'+vName(sp,col)+'（'+SPM[sp].n+'）'+'（'+S.zukan.length+'/56）')}}
+function updateZukan(){if(!P)return;for(const f of fams)if(dist(P,famPos(f))<14)seen(f.sp,f.col);for(const l of lost)if(dist(P,l)<14){const f=fams[l.fam];seen(f.sp,f.col)}for(const gh of ghosts)if(dist(P,gh)<14)seen(gh.sp,gh.col)}
+
+// ---------- 当たり ----------
+function pushOut(e,r){
+ for(const p of props){if(p.k!=='tree')continue;const dx=e.x-p.x,dy=e.y-p.y,d=Math.hypot(dx,dy),m=r+p.r;if(d<m&&d>.001){e.x=p.x+dx/d*m;e.y=p.y+dy/d*m}}
+ const dx=e.x-STORE.x,dy=e.y-STORE.y,d=Math.hypot(dx,dy),m=r+3;if(d<m&&d>.001){e.x=STORE.x+dx/d*m;e.y=STORE.y+dy/d*m}}
+function hitsObstacle(e,r){for(const p of props)if(p.k==='tree'&&Math.hypot(e.x-p.x,e.y-p.y)<r+p.r)return true;return Math.hypot(e.x-STORE.x,e.y-STORE.y)<r+3}
+function moveTo(e,tx,ty,spd,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);if(d<.05)return d;const s=Math.min(d,spd*dt);e.x+=dx/d*s;e.y+=dy/d*s;e.ang=Math.atan2(dy,dx);return d}
+function hurtPlayer(d){if(!P.alive||P.inv>0)return;P.hp-=d;P.inv=.6;shake=.25;if(P.hp<=0)down()}
+function down(){
+ const f=me();P.alive=false;
+ const faint=M.keepOne&&f.kids-f.walk<=1,mn=(faint?0:1)+f.walk;if(mn>0)markers.push({x:P.x,y:P.y,n:mn});f.kids-=f.walk;f.walk=0;
+ for(const l of lost)if(l.state==='follow'){l.state='wander';l.x=P.x+rnd(-3,3);l.y=P.y+rnd(-3,3)}
+ const home=f.kids-f.patrol;
+ if(faint){msg('気絶してしまった…家で目を覚ます',1);respawnT=3}
+ else if(f.kids>0){if(home<1)f.patrol--;f.kids--;msg('倒れてしまった…家の別の子に交代！ 倒れた場所を助けに行こう',1);respawnT=1.2}
+ else{msg('倒れてしまった…しばらくしたら家で目を覚ます',1);respawnT=8}
+}
+function respawn(){const h=me().taken?{x:STORE.x,y:STORE.y+2}:famPos(me());P.x=h.x;P.y=h.y+4;P.hp=100;P.alive=true;P.inv=1.5;trail.forEach(t=>{t.x=P.x;t.y=P.y});walkPos=[]}
+
+// ---------- 更新 ----------
+function update(dt){
+ time+=dt;chian=calcChian();
+ if(warnT>0){warnT-=dt;if(warnT<=0){document.getElementById('evCmp').style.display='none';document.getElementById('status').classList.remove('flash');layout()}}
+ S.bonus=Math.max(0,S.bonus-dt*.02);
+ const f=me();
+ // プレイヤー
+ if(!P.alive){respawnT-=dt;if(respawnT<=0)respawn()}
+ else{
+  const d=inputDir();P.cd-=dt;P.inv-=dt;
+  let mvx=0,mvy=0;
+  if(P.lunge>0){P.lunge-=dt;mvx=P.ldx*34*dt;mvy=P.ldy*34*dt}
+  else if(d.l>.05){mvx=d.x*13*dt;mvy=d.y*13*dt;P.ang=Math.atan2(d.y,d.x)}
+  P.vx=mvx/dt;P.vy=mvy/dt;
+  P.x=clamp(P.x+mvx,1,MAP-1);P.y=clamp(P.y+mvy,1,MAP-1);pushOut(P,.9);
+  const moving=Math.hypot(mvx,mvy)>0;
+  if(Math.hypot(P.x-trail[0].x,P.y-trail[0].y)>.4){trail.unshift({x:P.x,y:P.y});if(trail.length>240)trail.pop()}
+  if(!enemies.some(e=>dist(e,P)<18))P.hp=Math.min(100,P.hp+dt*4);
+  // とびかかりの当たり
+  if(P.lunge>0){
+   for(const e of enemies){if(P.hit.has(e))continue;if(dist(e,P)<1.4+e.d.size*.6){P.hit.add(e);e.hp-=1+(M.pals?Math.min(3,pal.helpers*.5):0);if(M.pals&&pal.helpers>0)P.pounce={x:e.x,y:e.y,t:time};e.flash=.15;const k=Math.hypot(e.x-P.x,e.y-P.y)||1;e.x+=(e.x-P.x)/k*(e.d.boss?.3:1.6);e.y+=(e.y-P.y)/k*(e.d.boss?.3:1.6);if(!e.amb&&e.mode!=='leave'){e.mode='chase';e.chase=P;e.chaseT=12;e.taunt=0}if(e.amb){e.mode='chase';e.chase=P}}}
+   for(const p of props){if(P.hit.has(p)||p.cd>0)continue;if(dist(p,P)<p.r+1.3){P.hit.add(p);p.hp--;p.sh=.2;
+     if(p.hp<=0){p.cd=45;p.hp=p.max;const n=p.has?(p.k==='box'?2:1):0;p.has=Math.random()<.1;for(let i=0;i<n;i++)spawnItem(p.x,p.y,p.k==='tree'?(Math.random()<.65?'mat':'food'):p.k==='bush'?(Math.random()<.8?'food':'mat'):(Math.random()<.5?'food':'mat'))}
+     else if(Math.random()<dropChance()*.5)spawnItem(p.x,p.y,p.k==='tree'?'mat':'food')}}
+   for(let i=debris.length-1;i>=0;i--){if(dist(debris[i],P)<1.8){if(Math.random()<.3)spawnItem(debris[i].x,debris[i].y,'mat');debris.splice(i,1);S.bonus=Math.min(30,S.bonus+1);msg('がれきを片付けた。治安アップ')}}
+  }
+  // 機嫌
+  if(f.walk>0&&moving)f.mood=Math.min(100,f.mood+dt*1.2*Math.min(f.walk,3));else f.mood=Math.max(0,f.mood-dt*.12);
+  // はぐれ（ルートA）
+  if(f.walk>0&&(f.kids>1||!M.keepOne)){const fast=P.lunge>0?6:1;const p=.0025*(1+(100-f.mood)/25)*fast*dt;for(let i=0;i<f.walk;i++){if(Math.random()<p){f.walk--;f.kids--;S.ownLost++;const a=rnd(0,6.3),r=rnd(25,45);spawnLost(0,true,clamp(P.x+Math.cos(a)*r,8,MAP-8),clamp(P.y+Math.sin(a)*r,8,MAP-8));msg('うちの子がよそ見してはぐれた…（機嫌 '+Math.round(f.mood)+'）');break}}}
+ }
+ // アイテム
+ for(let i=items.length-1;i>=0;i--){const it=items[i];it.t+=dt;if(P.alive){const d=dist(it,P);if(d<4&&it.t>.4)moveTo(it,P.x,P.y,14,dt);if(d<1.2&&it.t>.4){if(it.k==='food')S.food++;else S.mat++;items.splice(i,1);continue}}if(it.t>90)items.splice(i,1)}
+ for(const p of props){if(p.cd>0)p.cd-=dt;if(p.sh>0)p.sh-=dt}
+ // 迷子
+ const carried=lost.filter(l=>l.state==='follow');
+ for(let i=lost.length-1;i>=0;i--){const l=lost[i];if(l.state==='captive')continue;
+  if(l.state==='wander'){if(l.rally){if(l.rally.taken||dist(l,l.rally)<3)l.rally=null;else{moveTo(l,l.rally.x+1,l.rally.y+1.5,7,dt);l.t=2}}
+   l.t-=dt;if(l.t<=0){l.ang=rnd(0,6.3);l.t=rnd(1.5,4)}if(l.t>1){l.x=clamp(l.x+Math.cos(l.ang)*2*dt,4,MAP-4);l.y=clamp(l.y+Math.sin(l.ang)*2*dt,4,MAP-4);pushOut(l,.6)}
+   l.life-=dt;
+   if(l.life<=0){if(l.own){S.ownLost--;msg('うちの子は、遠くの町で暮らすことにしたみたい…',1)}else fams[l.fam].kids++;lost.splice(i,1);continue}
+   if(l.noJoin>0)l.noJoin-=dt;
+   if(P.alive&&dist(l,P)<1.8&&carried.length<M.carry&&!(l.noJoin>0)){l.state='follow';l.ft=0;carried.push(l);msg((l.own?'うちの子':fams[l.fam].name+'家の子')+(M.pals&&!l.own?'が仲間になった（助っ人）':'がついてきた'))}}
+  else{l.ft+=dt;if(M.pals&&!l.own&&l.ft>LEAVE){fams[l.fam].kids++;lost.splice(i,1);msg(fams[l.fam].name+'家の子は、待ちきれずに自分で帰っていった',1);continue}}}
+ {const f=me();while(walkPos.length<f.walk)walkPos.push({x:P.x,y:P.y,ang:P.ang});walkPos.length=f.walk;
+  let prev=P;for(const c of [...walkPos,...lost.filter(l=>l.state==='follow')]){const dx=prev.x-c.x,dy=prev.y-c.y,d=Math.hypot(dx,dy),gap=prev===P?1.9:1.45;
+   if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(15,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}
+  // 行列の歓迎（見た目が主。たまに差し入れ）
+  if(M.pals&&P.alive){const len=walkPos.length+lost.filter(l=>l.state==='follow').length+mobs.filter(m=>m.state==='follow').length;
+   fams.forEach((fm,i)=>{if(fm.cheerT>0)fm.cheerT-=dt;if(fm.cheerCd>0)fm.cheerCd-=dt;
+    if(i>0&&len>=5&&!fm.taken&&!(fm.cheerCd>0)&&dist(P,famPos(fm))<12&&!enemies.some(e=>dist(e,P)<20)){fm.cheerT=3.5;fm.cheerCd=120;const gift=Math.random()<.25;if(gift)S.food++;fm.cheerMsg=gift?'差し入れどうぞ！':pick(['わーい！','行列だ！','すごいね！']);if(gift)msg(fm.name+'家から差し入れをもらった（食料1）')}})}}
+ // 届ける
+ if(P.alive){for(const l of carried){const fm=fams[l.fam];if(!lost.includes(l))continue;
+   if(M.pals&&!l.own)continue;
+   if(dist(P,famPos(fm))<6&&!fm.taken){fm.kids++;lost.splice(lost.indexOf(l),1);if(l.own){S.ownLost--;msg('おかえり！ うちの子が帰ってきた')}else{let food=1,bt='';if(M.batch){batchN=time-batchT<2.5?batchN+1:1;batchT=time;if(batchN>=3){food=2;bt='　まとめて届けた×2！'}else if(batchN===2){food=Math.random()<.5?2:1;bt='　まとめて届けた×1.5！'}}S.food+=food;const m=Math.random()<.6?1:0;S.mat+=m;S.bonus=Math.min(30,S.bonus+1);msg(fm.name+'家に届けた！ お礼に食料'+food+(m?'・材料1':'')+bt)}continue}
+   if(l.ft>2)for(const r of RELAYS)if(!r.taken&&dist(P,r)<4.5){r.list.push({fam:l.fam,own:l.own,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1);if(!l.own){S.food+=1}msg('中継地点に預けた（ほかの人が運んでくれる）');break}}}
+ for(const r of RELAYS)for(let i=r.list.length-1;i>=0;i--){const e=r.list[i];if(time>=e.t){fams[e.fam].kids++;if(e.own){S.ownLost--;msg('中継地点から、うちの子が帰ってきた！')}r.list.splice(i,1)}}
+ // 倒れた場所の救出
+ for(let i=markers.length-1;i>=0;i--){const m=markers[i];if(P.alive&&dist(P,m)<2.2&&!enemies.some(e=>!e.d.boss&&dist(e,m)<18)){for(let k=0;k<m.n;k++){S.ownLost++;spawnLost(0,true,clamp(m.x+rnd(-12,12),6,MAP-6),clamp(m.y+rnd(-12,12),6,MAP-6))}markers.splice(i,1);msg('救出成功！ 散らばった子を集めて家に連れて帰ろう')}}
+ // スパイ
+ for(let i=spies.length-1;i>=0;i--){const s=spies[i];s.t-=dt;s.life-=dt;
+  if(s.life<=0){spies.splice(i,1);continue}
+  if(s.state==='flee'){s.x=clamp(s.x+Math.cos(s.ang)*12*dt,3,MAP-3);s.y=clamp(s.y+Math.sin(s.ang)*12*dt,3,MAP-3);if(s.t<=0){s.state='walk';s.t=2}}
+  else if(s.state==='look'){s.ang+=Math.sin(time*3+i)*dt*2.5;if(s.t<=0){s.state=Math.random()<.4?'hide':'walk';s.t=rnd(2,4);if(s.state==='hide'){const b=props.filter(p=>p.k==='bush').sort((a,b2)=>dist(a,s)-dist(b2,s))[0];if(b){s.hx=b.x;s.hy=b.y}}}}
+  else if(s.state==='hide'){if(s.hx!==undefined)moveTo(s,s.hx,s.hy,5,dt);if(s.t<=0){s.state='look';s.t=rnd(1.5,3)}}
+  else{s.x=clamp(s.x+Math.cos(s.ang)*4*dt,3,MAP-3);s.y=clamp(s.y+Math.sin(s.ang)*4*dt,3,MAP-3);if(s.t<=0){s.state='look';s.t=rnd(1.5,3);s.ang=rnd(0,6.3)}}
+  if(P.alive){const d=dist(s,P);
+   if(d<1.5){spies.splice(i,1);S.bonus=Math.min(30,S.bonus+6);msg('スパイをつかまえた！「つ、次の襲撃は約'+Math.max(5,Math.round(T.raid))+'秒後…」');continue}
+   if(s.state!=='flee'&&s.state!=='hide'&&d<9){const a=Math.atan2(P.y-s.y,P.x-s.x);let df=Math.abs(((a-s.ang)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);if(df<1.05){s.state='flee';s.ang=a+Math.PI+rnd(-.5,.5);s.t=2.2}}}}
+ // ゴースト
+ for(const gh of ghosts){gh.cd-=dt;gh.emote-=dt;
+  const ne=enemies.find(e=>!e.amb&&e.mode!=='leave'&&dist(e,gh)<14);
+  if(gh.mode==='help'){if(!gh.helpE||!enemies.includes(gh.helpE)||gh.helpE.chase!==gh){gh.mode='walk';gh.wp=null}else{const e=gh.helpE;const a=Math.atan2(gh.y-e.y,gh.x-e.x);gh.x=clamp(gh.x+Math.cos(a)*9.5*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*9.5*dt,2,MAP-2);gh.ang=a}}
+  else if(ne&&gh.cd<=0&&(ne.mode==='go'||ne.mode==='raid')){gh.mode='help';gh.helpE=ne;gh.cd=35;ne.mode='chase';ne.chase=gh;ne.taunt=6;gh.emote=2;msg('ゴーストの'+gh.name+'さんが助太刀！ '+ne.d.n+'を引きつけている')}
+  else if(ne){const a=Math.atan2(gh.y-ne.y,gh.x-ne.x);gh.x=clamp(gh.x+Math.cos(a)*8*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*8*dt,2,MAP-2);gh.ang=a}
+  else{if(!gh.wp){const opts=[...LOTS,...RELAYS,STORE];gh.wp=pick(opts)}if(gh.pause>0){gh.pause-=dt}else{const d=moveTo(gh,gh.wp.x+2,gh.wp.y+2,6,dt);if(d<1){gh.wp=null;gh.pause=rnd(2,5);if(Math.random()<.5)gh.emote=1.5}}}
+  pushOut(gh,.8);
+  if(!gh.kp)gh.kp=[];while(gh.kp.length<gh.kids)gh.kp.push({x:gh.x,y:gh.y,ang:gh.ang});gh.kp.length=gh.kids;
+  {let prev=gh;for(const c of gh.kp){const dx=prev.x-c.x,dy=prev.y-c.y,d=Math.hypot(dx,dy),gap=prev===gh?1.9:1.45;if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(12,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}}
+  if(!gh.trail.length||Math.hypot(gh.x-gh.trail[0].x,gh.y-gh.trail[0].y)>.4){gh.trail.unshift({x:gh.x,y:gh.y});if(gh.trail.length>40)gh.trail.pop()}}
+ // 敵
+ const famPatrol=f.patrol;
+ for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];
+  if(e.flash>0)e.flash-=dt;
+  if(e.hp<=0){const n=e.d.boss?10:ri(2,3);for(let k=0;k<n;k++)spawnItem(e.x,e.y,'food');const m=e.d.boss?8:ri(0,2);for(let k=0;k<m;k++)spawnItem(e.x,e.y,'mat');S.bonus=Math.min(30,S.bonus+(e.d.boss?10:e.amb?.5:1.5));msg(e.d.n+'をやっつけた！');if(!e.amb)S.lossStreak=0;enemies.splice(i,1);if(e.lead)endParade(e,true);if(e.d.boss){T.boss=300;document.getElementById('bossCmp').style.display='none'}continue}
+  // パトロール
+  if(famPatrol>0&&dist(e,famPos(f))<10){e.hp-=dt*.3*famPatrol;e.flash=Math.max(e.flash,.05)}
+  if(e.fxT>0)e.fxT-=dt;
+  const A=AT[e.type];
+  if(e.type==='wolf'&&e.hp<=2&&e.mode!=='leave'){e.mode='leave';e.chase=null;e.as=null;e.fx='キャン';e.fxT=1}
+  // 予兆 → 突進 → 隙（Anymalと同じ流れ）
+  if(e.as==='crouch'){e.ct2-=dt;
+   if(e.chase===P&&P.alive&&e.ct2>A.lockLead){const lt=(e.ct2+dist(P,e)/A.cs)*A.lead;e.cdir=lerpAng(e.cdir,Math.atan2(P.y+P.vy*lt-e.y,P.x+P.vx*lt-e.x),Math.min(1,dt*12));e.locked=false}else e.locked=true;
+   e.ang=lerpAng(e.ang,e.cdir,Math.min(1,dt*14));if(e.ct2<=0){e.as='charge';e.chT=A.ct;e.ang=e.cdir}continue}
+  if(e.as==='charge'){let end=null;const sd=dt/3;
+   for(let k=0;k<3&&!end;k++){e.chT-=sd;e.x+=Math.cos(e.cdir)*A.cs*sd;e.y+=Math.sin(e.cdir)*A.cs*sd;
+    if(hitsObstacle(e,A.rad))end='crash';else if(P.alive&&dist(P,e)<A.rad+.95){hurtPlayer(A.dmg);end='hit'}else if(e.chT<=0)end='miss';
+    if(M.pals&&P.alive&&!end)cutLine(e,A.rad)}
+   pushOut(e,A.rad);e.x=clamp(e.x,-2,MAP+2);e.y=clamp(e.y,-2,MAP+2);
+   if(end==='crash'){e.as='recover';e.recT=A.crash;e.hp-=2;e.flash=.2;e.fx='激突！';e.fxT=1.1;shake=Math.max(shake,.3)}
+   else if(end==='hit'){e.as='recover';e.recT=A.hitRec}
+   else if(end==='miss'){e.as='recover';e.recT=A.rec;e.fx='隙あり';e.fxT=.9}
+   continue}
+  if(e.as==='recover'){e.recT-=dt;if(e.recT<=0)e.as=null;continue}
+  const toEdge=()=>{e.mode='leave';e.chase=null};
+  const crouch=()=>{e.as='crouch';e.ct2=A.crouch;e.cdir=Math.atan2(P.y-e.y,P.x-e.x);e.locked=false;e.lx0=e.x;e.ly0=e.y};
+  if(e.mode==='chase'){const t=e.chase;
+   if(e.hx!==undefined&&Math.hypot(e.x-e.hx,e.y-e.hy)>32){e.mode='den';e.chase=null;continue}
+   if(!t||(t===P&&!P.alive)){e.mode=backMode(e);e.chase=null;continue}
+   if(e.taunt>0){e.taunt-=dt;if(e.taunt<=0){if(Math.random()<.55){toEdge();msg(e.d.n+'はゴーストに誘導されて帰っていった')}else{e.mode=backMode(e);e.chase=null}continue}}
+   else if(!e.amb){e.chaseT-=dt;if(e.chaseT<=0){e.mode=backMode(e);e.chase=null;continue}}
+   const d=dist(e,t);if(e.amb&&d>22){e.mode='roam';e.chase=null;continue}
+   if(t!==P)moveTo(e,t.x,t.y,A.run*.9,dt);
+   else if(e.type==='wolf'){// 周りを回り、1頭ずつ飛び込む
+    if(e.orb===undefined){e.orb=Math.atan2(e.y-P.y,e.x-P.x);e.osign=Math.random()<.5?1:-1;e.dartCd=1+Math.random()}
+    e.orb+=e.osign*dt*.9;const tx=P.x+Math.cos(e.orb)*A.orbit,ty=P.y+Math.sin(e.orb)*A.orbit,dl=Math.hypot(tx-e.x,ty-e.y);
+    moveTo(e,tx,ty,Math.min(A.run,dl*2.5+3),dt);if(dl<2)e.ang=lerpAng(e.ang,Math.atan2(P.y-e.y,P.x-e.x),Math.min(1,dt*6));
+    e.dartCd-=dt;if(e.dartCd<=0){if(d<A.orbit+4&&!enemies.some(o=>o!==e&&o.chase===P&&(o.as==='crouch'||o.as==='charge'))){crouch();e.dartCd=A.dart*(.7+Math.random()*.6)}else e.dartCd=.3}}
+   else{if(d<=A.range)crouch();else moveTo(e,t.x,t.y,d>A.range*1.8?A.run:A.stalk,dt)}
+   if(!e.amb&&!e.d.boss&&t===P&&(e.x<6||e.y<6||e.x>MAP-6||e.y>MAP-6)){toEdge();S.bonus=Math.min(30,S.bonus+2);msg('誘導成功！ '+e.d.n+'は帰っていった')}}
+  else if(e.mode==='go'){const tp=tgtPos(e.tgt);if(moveTo(e,tp.x,tp.y,A.run*.55,dt)<4){e.mode='raid';e.raidT=0;e.tick=1.2}if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}}
+  else if(e.mode==='raid'){e.raidT+=dt;e.tick-=dt;if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}
+   if(e.tick<=0){e.tick=1.5;
+    if(e.tgt.kind==='store'){S.stock=Math.max(0,S.stock-2);if(S.stock<=0){toEdge();msg('貯蔵庫の食料を食べられてしまった…')}}
+    else if(fams[e.tgt.fi].taken){toEdge()}
+    else{const fm=fams[e.tgt.fi],hp=famPos(fm);fm.dur-=e.d.boss?3:1;if(Math.random()<.45)debris.push({x:hp.x+rnd(-5,5),y:hp.y+rnd(-5,5)});
+     const loss=e.tgt.fi===0?Math.max(.08,.25-famPatrol*.05):.25;
+     const homeKids=fm.kids-fm.walk-fm.patrol;
+     if(homeKids>(M.keepOne&&e.tgt.fi===0?1:0)&&Math.random()<loss){fm.kids--;if(e.tgt.fi===0){S.ownLost++;spawnLost(0,true);msg('襲撃でうちの子が逃げ出して迷子に…',1);ownLoss()}else spawnLost(e.tgt.fi,false)}
+     if(fm.dur<=0){if(fm.stage>M.floor){fm.stage--;msg(tgtName(e.tgt)+'が壊されて段階'+fm.stage+'に…',1);if(e.tgt.fi===0)ownLoss()}else if(M.turf){takeHouse(e.tgt.fi);toEdge()}fm.dur=durMax(fm.stage)}}}
+   if(e.raidT>14&&e.mode==='raid')toEdge()}
+  else if(e.mode==='roam'){e.wt-=dt;if(e.wt<=0){e.wa=rnd(0,6.3);e.wt=rnd(2,4)}e.x=clamp(e.x+Math.cos(e.wa)*A.walk*.7*dt,4,MAP-4);e.y=clamp(e.y+Math.sin(e.wa)*A.walk*.7*dt,4,MAP-4);e.ang=e.wa;if(P.alive&&dist(e,P)<11&&!(M.pals&&pal.helpers>=3)){e.mode='chase';e.chase=P}}
+  else if(e.mode==='leave'){const tx=e.x<C?-6:MAP+6,ty=e.y<C?-6:MAP+6;const ax=Math.min(e.x,MAP-e.x)<Math.min(e.y,MAP-e.y);moveTo(e,ax?tx:e.x,ax?e.y:ty,A.run*.8,dt);if(e.x<-4||e.y<-4||e.x>MAP+4||e.y>MAP+4){enemies.splice(i,1);if(e.lead)endParade(e,false);continue}}
+  else if(e.mode==='parade'){
+   if(e.lead){if(moveTo(e,e.px,e.py,5.5,dt)<3){if(e.denLot!=null&&emptyLots().includes(e.denLot))makeDen(e);else{e.mode='leave';endParade(e,false)}}}
+   else{const ld=enemies.find(o=>o.lead&&o.par===e.par);if(!ld||ld.mode==='leave'){e.mode='leave'}
+    else{const pv=e.prev&&enemies.includes(e.prev)&&e.prev.mode==='parade'?e.prev:ld,dx=pv.x-e.x,dy=pv.y-e.y,d=Math.hypot(dx,dy);if(d>2.3){const st=Math.min(d-2.3,Math.max(8,d*2.5)*dt);e.x+=dx/d*st;e.y+=dy/d*st;e.ang=lerpAng(e.ang,Math.atan2(dy,dx),Math.min(1,dt*10))}
+     if(ld.mode==='chase'&&ld.chase===P&&P.alive){e.mode='chase';e.chase=P;e.chaseT=8}}}}
+  else if(e.mode==='den'){if(e.par&&!e.lead&&!enemies.some(o=>o.lead&&o.par===e.par)){e.mode='leave';e.hx=undefined}
+   else{if(Math.hypot(e.hx-e.x,e.hy-e.y)>1.5)moveTo(e,e.hx,e.hy,A.stalk,dt);if(P.alive&&Math.hypot(P.x-e.hx,P.y-e.hy)<10){e.mode='chase';e.chase=P;e.chaseT=7}}}
+  if(e.mode!=='leave')pushOut(e,A.rad)}
+ if(M.pals)paradeStep(dt);if(M.turf)turfStep(dt);
+ // 平和な草食モブ（巣穴へ案内）
+ const calm=time-(P.lastL===undefined?-9:P.lastL)>1.2;let fi=0;
+ {const fl=mobs.filter(m=>m.state==='follow');pal.cower=M.pals&&enemies.some(e=>e.mode!=='leave'&&(e.chase===P||e.as)&&dist(e,P)<16);
+  const act=M.pals&&!pal.cower;pal.duck=act&&fl.some(m=>m.kind==='kamo');pal.hari=act&&fl.some(m=>m.kind==='hari');pal.kame=act&&fl.some(m=>m.kind==='kame');
+  pal.hariTgt=null;pal.kameTgt=null;let bd=40;for(const sp of spies){const d=dist(sp,P);if(d<bd){bd=d;pal.hariTgt=sp}}bd=1e9;for(const l of lost)if(l.state==='wander'){const d=dist(l,P);if(d<bd){bd=d;pal.kameTgt=l}}
+  pal.helpers=M.pals?lost.filter(l=>l.state==='follow').length+me().walk:0}
+ for(let i=mobs.length-1;i>=0;i--){const m=mobs[i],b=burrows[m.bur];m.t-=dt;m.life-=dt;
+  if(m.state==='home'){moveTo(m,b.x,b.y,3,dt);m.fade-=dt;if(m.fade<=0)mobs.splice(i,1);continue}
+  if(m.life<=0){m.state='home';m.fade=1.5;m.self=1;continue}
+  const near=P.alive?dist(m,P):999;
+  if(m.state==='flee'){m.x=clamp(m.x+Math.cos(m.ang)*9*dt,4,MAP-4);m.y=clamp(m.y+Math.sin(m.ang)*9*dt,4,MAP-4);if(m.t<=0){m.state='idle';m.t=2}}
+  else if(P.lunge>0&&near<6&&!(M.pals&&m.state==='follow')){m.state='flee';m.ang=Math.atan2(m.y-P.y,m.x-P.x)+rnd(-.4,.4);m.t=1.6;if(mobMsgT<=0){msg(m.d.n+'を驚かせてしまった…ゆっくり近づこう');mobMsgT=4}}
+  else if(m.state==='follow'){m.ft=(m.ft||0)+dt;
+   if(M.pals&&m.ft>LEAVE){m.state='home';m.fade=1.5;m.self=1;if(mobMsgT<=0){msg(m.d.n+'は、待ちきれずに自分で帰っていった',1);mobMsgT=4}continue}
+   if(near>(M.pals?24:14)||!P.alive){m.state='idle';m.t=rnd(1,2);m.ft=0}
+   else if(M.pals&&pal.cower){/* 戦いの間は縮こまって待つ */}
+   else{const kn=M.pals?lost.filter(l=>l.state==='follow').length+me().walk:0,off=2.6+kn*1.1+fi*1.3;fi++;const tp=M.pals?trail[Math.min(trail.length-1,Math.round(off*2.5))]:null,tx=tp?tp.x:P.x-Math.cos(P.ang)*off,ty=tp?tp.y:P.y-Math.sin(P.ang)*off;
+    if(Math.hypot(tx-m.x,ty-m.y)>1)moveTo(m,tx,ty,M.pals?12.5:m.d.spd,dt);
+    else if(M.pals){const tg=m.kind==='hari'?pal.hariTgt:m.kind==='kame'?pal.kameTgt:null;if(tg)m.ang=lerpAng(m.ang,Math.atan2(tg.y-m.y,tg.x-m.x),Math.min(1,dt*5))}}}
+  else{if(m.t<=0){m.ang=rnd(0,6.3);m.t=rnd(1.5,3.5)}if(m.t>1.2){m.x=clamp(m.x+Math.cos(m.ang)*1.5*dt,4,MAP-4);m.y=clamp(m.y+Math.sin(m.ang)*1.5*dt,4,MAP-4)}
+   if(near<6&&calm&&P.alive){for(const o of mobs)if(o.grp===m.grp&&o.state==='idle'&&dist(o,m)<10){o.state='follow';o.ft=0}m.state='follow';m.ft=0;if(mobMsgT<=0){msg(M.pals?m.d.n+'が仲間になった（探索）':m.d.n+'がついてきた。巣穴まで案内しよう');mobMsgT=4}}}
+  for(const o of mobs){if(o===m||o.state==='home')continue;const dx=m.x-o.x,dy=m.y-o.y,d=Math.hypot(dx,dy);if(d<.9&&d>.001){m.x+=dx/d*(.9-d)*.5;m.y+=dy/d*(.9-d)*.5}}
+  pushOut(m,.5);
+  const hb=m.state==='follow'&&!M.pals?burrows.find(b2=>b2.kind===m.kind&&(dist(m,b2)<4.5||(P.alive&&dist(P,b2)<6&&dist(m,b2)<12))):null;
+  if(hb){m.bur=burrows.indexOf(hb);m.state='home';m.fade=.9;S.bonus=Math.min(30,S.bonus+.8);if(M.herdFood||Math.random()<.4)S.food++;
+   if(!mobs.some(o=>o.grp===m.grp&&o.state!=='home')){S.mat++;S.guided++;msg(m.d.n+'の群れを巣穴に送り届けた！ 治安アップ・材料1（案内 '+S.guided+'回）')}}}
+ if(mobMsgT>0)mobMsgT-=dt;
+ T.mob-=dt;if(T.mob<=0){const lowB=M.lowBoost&&chian<30;T.mob=rnd(30,45)*(lowB?.5:1);const grps=new Set(mobs.filter(m=>m.state!=='home').map(m=>m.grp));if(grps.size<(lowB?3:2)&&burrows.length){const bi=ri(0,burrows.length-1),b=burrows[bi];let x,y,tries=0;do{x=rnd(10,MAP-10);y=rnd(10,MAP-10);tries++}while(tries<60&&(burrows.some(b2=>b2.kind===b.kind&&Math.hypot(x-b2.x,y-b2.y)<30)||Math.hypot(x-P.x,y-P.y)<15));
+  const gid=++mobGid,n=ri(3,5),d=MOBS[b.kind];for(let k=0;k<n;k++)mobs.push({kind:b.kind,d,x:x+rnd(-2,2),y:y+rnd(-2,2),state:'idle',t:rnd(0,2),ang:rnd(0,6.3),bur:bi,grp:gid,life:300,fade:0});msg(d.n+'の群れが巣穴に帰れなくなっているみたい')}}
+ // タイマー
+ T.raid-=dt;if(T.raid<=0){startRaid();T.raid=T.raidMax=45+chian*.9}
+ T.npcLost-=dt;if(T.npcLost<=0){const lowB=M.lowBoost&&chian<30;T.npcLost=rnd(15,25)*(lowB?.5:1);if(lost.filter(l=>!l.own).length<(lowB?5:3))spawnNpcLost()}
+ if(M.regen){T.regen-=dt;if(T.regen<=0){T.regen=30;fams.forEach((fm,fi)=>{if(fm.dur<durMax(fm.stage)&&!enemies.some(e=>e.mode==='raid'&&e.tgt&&e.tgt.fi===fi))fm.dur++})}}
+ T.spy-=dt;if(T.spy<=0){T.spy=rnd(40,60);if(spies.length<2&&Math.random()<1-chian/120){const p=edgePoint();spies.push({x:clamp(p.x,4,MAP-4),y:clamp(p.y,4,MAP-4),ang:rnd(0,6.3),state:'walk',t:2,life:150});msg('どこかにスパイが紛れ込んだみたい…')}}
+ T.boss-=dt;if(T.boss<=0&&!enemies.some(e=>e.d.boss)){T.boss=9999;spawnEnemy('boss','go',raidTarget());warn('レイドボス「ヌシのクマ」が現れた！')}
+ T.npc-=dt;if(T.npc<=0){T.npc=rnd(60,100);const fm=fams[ri(1,fams.length-1)];if(!fm.taken)if(Math.random()<.3+chian/200&&fm.stage<8){fm.stage++;fm.dur=durMax(fm.stage)}if(fm.kids<capOf(fm.stage))fm.kids++}
+ const amb=enemies.filter(e=>e.amb&&e.mode!=='leave'),want=Math.max(0,3-Math.floor(chian/25));
+ if(amb.length<want&&Math.random()<dt*.05)spawnEnemy('wolf','roam',null,{x:pick([8,MAP-8]),y:rnd(10,MAP-10)});
+ if(amb.length>want){const e=amb.find(x=>x.mode==='roam');if(e)e.mode='leave'}
+ zkTick-=dt;if(zkTick<=0){zkTick=.5;updateZukan()}
+ T.save-=dt;if(T.save<=0){T.save=5;save()}
+ const boss=enemies.find(e=>e.d.boss);const bb=document.getElementById('bossCmp');if(boss){if(bb.style.display!=='flex'){bb.style.display='flex';layout()}document.getElementById('bossHp').style.width=(boss.hp/boss.d.hp*100)+'%'}else bb.style.display='none';
+}
+
+// ---------- 3D（Anymalの描画・動物・カメラを流用） ----------
+const coarse=matchMedia('(pointer: coarse)').matches||'ontouchstart' in window;
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,coarse?1.5:1.75));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xa7b9a4);
+const fog=new THREE.Fog(0xa7b9a4,80,260);scene.fog=fog;
+const cam3=new THREE.PerspectiveCamera(42,1,2,900);
+const cam2=new THREE.OrthographicCamera(-1,1,1,-1,1,800);cam2.up.set(0,0,-1);
+const hemi=new THREE.HemisphereLight(0xe2efd9,0x4a4632,.72);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff0d2,.72);sun.castShadow=true;sun.shadow.mapSize.set(coarse?1024:2048,coarse?1024:2048);
+Object.assign(sun.shadow.camera,{left:-55,right:55,top:55,bottom:-55,near:1,far:240});sun.shadow.bias=-.0008;scene.add(sun);scene.add(sun.target);
+const BOXG=new THREE.BoxGeometry(1,1,1);
+const matCache={};
+const mat=c=>matCache[c]||(matCache[c]=new THREE.MeshLambertMaterial({color:c}));
+const flatMat=(c,o)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o==null?1:o,depthWrite:false,side:THREE.DoubleSide});
+const RAINBOWS=new Set();
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const LOOK = {
+  dachs:  { L: 1.25, W: .4, H: .38, leg: .17, head: .36, c1: 0x8b4a22, c2: 0x5e3015, ear: 'flop', tail: .4 },
+  pup:    { L: 1.0, W: .36, H: .34, leg: .15, head: .34, c1: 0xa8622f, c2: 0x6e3a1a, ear: 'flop', tail: .3 },
+  rabbit: { L: .62, W: .5, H: .5, leg: .1, head: .4, c1: 0xf2efe6, c2: 0xe7a7a7, ear: 'long', tail: .14, hop: true, puff: true },
+  deer:   { L: 1.5, W: .5, H: .6, leg: 1.05, head: .4, c1: 0x9a6236, c2: 0xefe1c6, ear: 'pointy', tail: .14, antler: true, neck: true, legC: 0x7d4f2b },
+  lion:   { L: 1.8, W: .72, H: .78, leg: .72, head: .56, c1: 0xc99a52, c2: 0x6b3f1c, ear: 'round', tail: .9, thin: true, mane: true, tuft: true, legC: 0xb88a48 },
+  alpha:  { L: 1.8, W: .72, H: .78, leg: .72, head: .56, c1: 0x9c7440, c2: 0x2a1a10, ear: 'round', tail: .9, thin: true, mane: true, tuft: true, legC: 0x8a6436 },
+  boar:   { L: 1.45, W: .78, H: .8, leg: .38, head: .6, c1: 0x4a3a30, c2: 0x2c221c, ear: 'pointy', tail: .2, thin: true, tusk: true, ridge: true, legC: 0x33281f },
+  wolf:   { L: 1.5, W: .46, H: .5, leg: .62, head: .44, c1: 0x8d9299, c2: 0xd9dcdf, ear: 'pointy', tail: .7, legC: 0x767b82 },
+  fox:    { L: 1.0, W: .34, H: .36, leg: .36, head: .34, c1: 0x3f6f9c, c2: 0xdfeaf2, ear: 'pointy', tail: .75, legC: 0x24384f },
+  young:  { L: 1.5, W: .58, H: .62, leg: .6, head: .48, c1: 0xd9ad62, c2: 0xc99a52, ear: 'round', tail: .8, thin: true, tuft: true, legC: 0xc79c55 },
+  leopard:{ L: 1.65, W: .5, H: .5, leg: .58, head: .44, c1: 0xdcb44e, c2: 0x33261a, ear: 'round', tail: 1.05, thin: true, spots: true, legC: 0xc9a244 },
+  bear:   { L: 1.7, W: .95, H: .95, leg: .5, head: .62, c1: 0x4b3424, c2: 0x8a6a48, ear: 'round', tail: .12, thin: true, legC: 0x3a281c },
+  squirrel: { L: .6, W: .3, H: .32, leg: .2, head: .3, c1: 0xa0623a, c2: 0xefe1c6, ear: 'pointy', tail: .5, bushy: true, legC: 0x8a5230 },
+  tanuki:   { L: .95, W: .54, H: .5, leg: .26, head: .42, c1: 0x8a7860, c2: 0x2e2620, ear: 'round', tail: .42, legC: 0x2e2620 },
+  capybara: { L: 1.35, W: .7, H: .7, leg: .3, head: .55, c1: 0x9a6f48, c2: 0x7a5636, ear: 'round', tail: .04, thin: true, legC: 0x7a5636 },
+  sheep:    { L: 1.15, W: .82, H: .74, leg: .36, head: .4, c1: 0xece5d6, c2: 0xd8cfc0, headC: 0xd8cfc0, ear: 'pointy', tail: .14, legC: 0x3a332c }
+};
+LOOK.p_boar = LOOK.boar; LOOK.p_fox = LOOK.fox; LOOK.p_wolf = LOOK.wolf; LOOK.p_leopard = LOOK.leopard; LOOK.p_bear = LOOK.bear; LOOK.p_lion = LOOK.lion;
+/* パレードの色違い：各7色。f は空想の色（実在しない） */
+const VARIANTS = {
+  rabbit:   [['ジャパニーズホワイト'], ['ニホンノウサギ', 0xa07a52, 0xe9d9c2], ['アマミノクロウサギ', 0x3a2c26, 0x5a463c], ['ホーランドロップ', 0xe8c39a, 0xf3e3cf], ['ミニレッキス', 0x8a8f99, 0xc9ccd2], ['サクラウサギ', 0xf5c3d4, 0xfbe3ea, 1], ['ソーダウサギ', 0x94d6ee, 0xd8f1fa, 1]],
+  deer:     [['ニホンジカ'], ['トナカイ', 0xb8b2a6, 0xeeeae2], ['ダマジカ', 0xc9893f, 0xf3e6cf], ['キョン', 0xa0522d, 0xe3c9a8], ['シロジカ', 0xefe9df, 0xfaf7f1], ['ラベンダージカ', 0xc7b3e5, 0xeee6f8, 1], ['ミントジカ', 0xa8e6c9, 0xe4f7ee, 1]],
+  p_boar:   [['ニホンイノシシ'], ['リュウキュウイノシシ', 0x6b5444, 0x4a3a30], ['イボイノシシ', 0x7d7368, 0x56504a], ['アカカワイノシシ', 0xc4552d, 0xf0ece4], ['ウリボウ', 0xa8865c, 0xd9c09a], ['ピーチイノシシ', 0xf2b8a2, 0xf8d9cc, 1], ['ラムネイノシシ', 0x9fd3e8, 0xd6eef7, 1]],
+  p_fox:    [['アオギツネ'], ['キタキツネ', 0xd9742c, 0xf3ead8], ['フェネック', 0xe9d3a8, 0xfaf1e0], ['ホッキョクギツネ', 0xf0f0ea, 0xffffff], ['ギンギツネ', 0x4a4d52, 0xb9bcc2], ['イチゴギツネ', 0xf4a7b9, 0xfde4ea, 1], ['レモンギツネ', 0xf2e27a, 0xfbf5cf, 1]],
+  p_wolf:   [['ハイイロオオカミ'], ['ホッキョクオオカミ', 0xf1efe8, 0xffffff], ['タテガミオオカミ', 0xc8642a, 0xefe0c8, 0, 0x231c18], ['ニホンオオカミ', 0x8a7a62, 0xd8cdb8], ['アカオオカミ', 0xa5653c, 0xe6d3bb], ['スミレオオカミ', 0xb9a3e0, 0xe9e1f7, 1], ['ミントオオカミ', 0x9fe0c4, 0xe1f6ec, 1]],
+  p_leopard:[['ヒョウ'], ['ユキヒョウ', 0xd9d6cc, 0x4a4844], ['クロヒョウ', 0x2a2622, 0x16130f], ['アムールヒョウ', 0xe0b46a, 0x3b2a1a], ['ウンピョウ', 0xb09a72, 0x4e3f2c], ['サクラヒョウ', 0xf2b5c8, 0xa86078, 1], ['ソーダヒョウ', 0x8fd0ee, 0x3f7f9c, 1]],
+  p_bear:   [['ヒグマ'], ['ツキノワグマ', 0x24201d, 0xf2efe6], ['ホッキョクグマ', 0xf3f1ea, 0xe4dfd2], ['ジャイアントパンダ', 0xf4f1ea, 0x1f1c1a, 0, 0x1f1c1a], ['マレーグマ', 0x2b2622, 0xe0a050], ['ハチミツグマ', 0xf1c75b, 0xf8e3a6, 1], ['ラベンダーグマ', 0xc3b1e1, 0xe8e0f5, 1]],
+  p_lion:   [['ライオン'], ['ホワイトライオン', 0xefe6d2, 0xd9c9a8], ['バーバリライオン', 0xb88a4c, 0x2a1c12], ['アジアライオン', 0xc9a061, 0x8a5a2a], ['レモンライオン', 0xf3e07b, 0xd9b84a, 1], ['ミントライオン', 0xa6e3c8, 0x5fb08e, 1], ['ピーチライオン', 0xf5b8a0, 0xd9806a, 1]],
+  squirrel: [['ニホンリス'], ['エゾリス', 0x6b5a4e, 0xe6ddd0], ['シマリス', 0xc69660, 0x3a2a1c], ['ハイイロリス', 0x9a9590, 0xeceae6], ['アメリカアカリス', 0xb5562b, 0xf1e2cf], ['モモイロリス', 0xf3b6c8, 0xfce6ec, 1], ['ミズイロリス', 0xa3d8f2, 0xe2f3fb, 1]],
+  tanuki:   [['ホンドタヌキ'], ['エゾタヌキ', 0x6e5c48, 0x231c16], ['シロタヌキ', 0xece7dc, 0xb8b0a2, 0, 0xb8b0a2], ['アライグマ', 0x8e8c88, 0x2a2826], ['ハクビシン', 0x7a6f62, 0xe9e4da], ['ラベンダータヌキ', 0xc7b8e3, 0x7d6aa3, 1], ['ピスタチオタヌキ', 0xc2dca0, 0x6f8a4c, 1]],
+  capybara: [['カピバラ'], ['ヌートリア', 0x6b5039, 0x4a3726], ['ビーバー', 0x7a4e2d, 0x5a3820], ['マーラ', 0x9a8a74, 0xece6da], ['パカ', 0x5e4330, 0xefe4d2], ['マシュマロカピバラ', 0xf5e6ea, 0xe8cdd5, 1], ['ラムネカピバラ', 0xa7d8ec, 0x7cbad4, 1]],
+  sheep:    [['コリデール'], ['サフォーク', 0xeee8dc, 0x1e1b19, 0, 0x1e1b19], ['ジェイコブ', 0xe4ddd0, 0x5a4434, 0, 0x5a4434], ['マンクスロフタン', 0x7a5a43, 0x5c4231], ['ブラックウェルシュマウンテン', 0x2b2623, 0x1f1b18], ['ワタアメヒツジ', 0xf6c3d8, 0xfbe1ec, 1], ['ミントヒツジ', 0xb5ead2, 0xe0f6ec, 1]]
+};
+VARIANTS.dachs=[['ミニチュアダックス'],['ブラックタン',0x2a2220,0xa8622f],['チョコタン',0x5a3a24,0xc08850],['クリーム',0xe8c99a,0xd4ae7a],['シルバーダップル',0x9a9aa0,0x5a5a62],['イエロー',0xd9a25a,0xb98040],['サクラ',0xf2b3c6,0xe08aa8,1]];
+const RB = 7; Object.keys(VARIANTS).forEach(k => VARIANTS[k].push(['レインボー', 0, 0, 2]));
+const shade = (c, k) => ((Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k));
+function variantLook(type, i) {
+  const base = LOOK[type], v = (VARIANTS[type] || [])[i]; if (i === RB) return Object.assign({}, base, { rainbow: true }); if (!v || !v[1]) return base;
+  const L = Object.assign({}, base, { c1: v[1] }); if (v[2] !== undefined) L.c2 = v[2];
+  L.legC = v[4] !== undefined ? v[4] : shade(v[1], .82); if (base.headC !== undefined) L.headC = v[4] !== undefined ? v[4] : (v[2] !== undefined ? v[2] : base.headC);
+  return L;
+}
+function pickVariant(type) { const vs = VARIANTS[type]; if (!vs) return -1; const w = vs.map((v, i) => (i === RB ? 0 : i === 0 ? 3 : v[3] ? 1 : 2)); let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; } return 0; }
+const variantName = a => a.vi === RB ? 'レインボー' + a.sp.name : (a.vi >= 0 && VARIANTS[a.type] && !VARIANTS[a.type][a.vi][3] ? VARIANTS[a.type][a.vi][0] : a.sp.name); // 空想の色はふつうの動物名
+function part(c, w, h, d, x, y, z, parent) { const m = new THREE.Mesh(BOXG, mat(c)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; }
+const EYE_MAT = new THREE.MeshBasicMaterial({ color: 0xfff08a, fog: false }), HALO_G = new THREE.CircleGeometry(1, 20), HALO_MAT = new THREE.MeshBasicMaterial({ color: 0xffd84a, fog: false, transparent: true, opacity: .32, depthWrite: false, blending: THREE.AdditiveBlending });
+function makeAnimal(L, glow) {
+  const g = new THREE.Group(), body = new THREE.Group(), eyes = []; g.add(body); g.userData.eyes = eyes;
+  const by = L.leg + L.H / 2;
+  part(L.c1, L.W, L.H, L.L, 0, by, 0, body);
+  const hd = L.head, hz = L.L / 2 + hd * (L.neck ? 0.1 : 0.3), hy = by + L.H * (L.neck ? 1.25 : 0.35);
+  if (L.neck) { const n = part(L.c1, L.W * .5, L.H * 1.2, L.W * .5, 0, by + L.H * .75, L.L / 2 - .05, body); n.rotation.x = .35; }
+  if (L.mane) part(L.c2, hd * 1.75, hd * 1.75, hd * .9, 0, hy + hd * .05, hz - hd * .35, body);
+  if (L.puff) part(0xffffff, L.W * .5, L.W * .5, .2, 0, by + L.H * .2, -L.L / 2 - .08, body);
+  if (L.spots) for (let i = 0; i < 4; i++) part(L.c2, L.W * .26, .05, L.L * .1, (i % 2 ? 1 : -1) * L.W * .2, by + L.H * .5, -L.L * .36 + i * L.L * .21, body);
+  if (L.ridge) part(L.c2, L.W * .3, L.H * .28, L.L * .8, 0, by + L.H * .58, -L.L * .05, body);
+  part(L.headC !== undefined ? L.headC : L.c1, hd, hd, hd, 0, hy, hz, body);
+  part(L.c2, hd * .55, hd * .45, hd * .55, 0, hy - hd * .15, hz + hd * .6, body);
+  part(0x1c1a18, hd * .2, hd * .16, hd * .1, 0, hy - hd * .04, hz + hd * .9, body);
+  [-1, 1].forEach(s => {
+    part(0x141210, hd * .14, hd * .14, hd * .06, s * hd * .27, hy + hd * .13, hz + hd * .5, body);
+    if (glow) { const e = new THREE.Mesh(BOXG, EYE_MAT); e.scale.set(hd * .3, hd * .3, hd * .3); e.position.set(s * hd * .29, hy + hd * .38, hz + hd * .38); e.visible = false; body.add(e); eyes.push(e); if (s > 0) { const h = new THREE.Mesh(HALO_G, HALO_MAT); h.rotation.x = -Math.PI / 2; h.scale.setScalar(hd * 1.5); h.position.set(0, hy + hd * .56, hz + hd * .3); h.visible = false; body.add(h); eyes.push(h); } } // 夜に光る目
+    if (L.ear === 'flop') part(L.c2, 0.07, hd * .85, hd * .5, s * (hd / 2 + .035), hy - hd * .12, hz - hd * .05, body);
+    if (L.ear === 'long') { part(L.c1, hd * .22, hd * 1.4, .07, s * hd * .22, hy + hd * 1.1, hz - .05, body); part(L.c2, hd * .12, hd * 1.1, .02, s * hd * .22, hy + hd * 1.1, hz - .01, body); }
+    if (L.ear === 'pointy') part(L.c1, hd * .3, hd * .5, .06, s * hd * .38, hy + hd * .65, hz - hd * .1, body);
+    if (L.ear === 'round') part(L.c1, hd * .32, hd * .32, .07, s * hd * .36, hy + hd * .55, hz - hd * .1, body);
+    if (L.tusk) part(0xf1ead8, hd * .1, hd * .34, hd * .1, s * hd * .3, hy - hd * .12, hz + hd * .72, body);
+    if (L.antler) { part(0xd9c9a3, .06, hd * 1.3, .06, s * hd * .25, hy + hd * 1.1, hz - hd * .1, body); part(0xd9c9a3, hd * .5, .05, .05, s * hd * .45, hy + hd * 1.4, hz - hd * .1, body); }
+  });
+  if (L.bushy) part(L.c1, L.W * .75, L.H * 1.5, L.tail * .55, 0, by + L.H * .75, -L.L / 2 - L.tail * .2, body);
+  const tw = L.thin ? .07 : L.W * .28; if (!L.puff && !L.bushy) part(L.c1, tw, tw, L.tail, 0, by + L.H * .25, -L.L / 2 - L.tail / 2, body);
+  if (L.tuft) part(L.c2, .2, .2, .26, 0, by + L.H * .25, -L.L / 2 - L.tail - .1, body);
+  const legs = [], lw = Math.max(.07, L.W * .28);
+  [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sz]) => { const lg = new THREE.Group(); lg.position.set(sx * L.W * .32, L.leg, sz * L.L * .36); part(L.legC || L.c1, lw, L.leg + .02, lw, 0, -L.leg / 2, 0, lg); g.add(lg); legs.push(lg); });
+  if (L.rainbow) { // 体の色の部分だけ、虹色に移り変わる材質へ
+    const cs = new Set([L.c1, L.c2, L.legC, L.headC]), list = [];
+    g.traverse(o => { if (o.isMesh && o.material && o.material.color && cs.has(o.material.color.getHex())) { o.material = new THREE.MeshLambertMaterial({ color: 0xffffff }); list.push(o.material); } });
+    g.userData.rb = list; RAINBOWS.add(g);
+  }
+  return { g, body, legs, look: L };
+}
+function pose(v, x, z, dir, ph, moving, o) {
+  v.g.position.set(x, 0, z); v.g.rotation.y = dir;
+  const amp = moving ? .7 : 0; for (let i = 0; i < 4; i++) v.legs[i].rotation.x = Math.sin(ph + (i === 0 || i === 3 ? 0 : Math.PI)) * amp;
+  v.body.position.y = (moving ? Math.abs(Math.sin(ph)) * (v.look.hop ? .18 : .04) : 0) + (o && o.y || 0);
+  v.body.rotation.x = o && o.rx || 0; v.body.rotation.z = o && o.rz || 0;
+}
+
+// 種類と色（Anymalの色違いをそのまま使う）
+const LK={inu:'dachs',usagi:'rabbit',tanuki:'tanuki',hitsuji:'sheep',kapi:'capybara',shika:'deer',kitsune:'p_fox',risu:'squirrel'};
+const LOOKC={};
+function lookFor(sp,c){const k=sp+':'+c;return LOOKC[k]||(LOOKC[k]=variantLook(LK[sp],c))}
+const vName=(sp,c)=>VARIANTS[LK[sp]][c][0];
+const vCss=(sp,c)=>'#'+lookFor(sp,c).c1.toString(16).padStart(6,'0');
+const ENLOOK={oyabun:Object.assign({},LOOK.wolf,{c1:0x4a4d56,c2:0x2e3038,legC:0x2e3038}),wolf:LOOK.wolf,leo:LOOK.leopard,bear:LOOK.bear,lion:LOOK.lion,boss:Object.assign({},LOOK.bear,{c1:0x33241a,c2:0x6b4a33,legC:0x2a1d14})};
+const MOBLOOK={
+ kamo:{L:.55,W:.42,H:.38,leg:.12,head:.3,c1:0xf1e3b0,c2:0xf0a030,ear:'none',tail:.12,legC:0xf0a030},
+ hari:{L:.6,W:.5,H:.38,leg:.08,head:.3,c1:0x5e4a3c,c2:0x3a2e26,headC:0xd8c0a0,ear:'round',tail:.05,ridge:true,thin:true,legC:0x3a2e26},
+ kame:{L:.8,W:.62,H:.32,leg:.1,head:.24,c1:0x5f8a3a,c2:0x8fb36a,headC:0x8fb36a,ear:'none',tail:.1,ridge:true,thin:true,legC:0x8fb36a}};
+const SPYLOOK={L:.45,W:.24,H:.22,leg:.08,head:.22,c1:0x8e8a86,c2:0xd8a0a0,ear:'round',tail:.45,thin:true,legC:0x6e6a66};
+
+// カメラ（Anymalと同じ：遠めの後方3D／真上2D）
+const cam={yaw:.35,pitch:.92,dist:34,tx:0,tz:0,zoom2:30,view:'3d'};
+const activeCam=()=>cam.view==='3d'?cam3:cam2;
+function updateCamera(dt){
+ if(P){cam.tx+=(P.x-C-cam.tx)*Math.min(1,dt*6);cam.tz+=(P.y-C-cam.tz)*Math.min(1,dt*6)}
+ if(!overlay){if(key.KeyQ)cam.yaw-=dt*1.8;if(key.KeyE)cam.yaw+=dt*1.8}
+ const sh=shake>0?shake*shake*6:0,ox=(Math.random()-.5)*sh,oz=(Math.random()-.5)*sh;
+ if(cam.view==='3d'){const d=cam.dist,p=cam.pitch;cam3.position.set(cam.tx+Math.sin(cam.yaw)*Math.cos(p)*d+ox,Math.sin(p)*d,cam.tz+Math.cos(cam.yaw)*Math.cos(p)*d+oz);cam3.lookAt(cam.tx+ox,1,cam.tz+oz);fog.near=d*1.25;fog.far=d*3.6+80;scene.fog=fog}
+ else{const a=W/H,h=cam.zoom2;Object.assign(cam2,{left:-h*a,right:h*a,top:h,bottom:-h});cam2.updateProjectionMatrix();cam2.position.set(cam.tx+ox,300,cam.tz+oz);cam2.lookAt(cam.tx+ox,0,cam.tz+oz);scene.fog=null}
+ sun.position.set(cam.tx+32,70,cam.tz+24);sun.target.position.set(cam.tx,0,cam.tz);sun.target.updateMatrixWorld();
+ activeCam().updateMatrixWorld();
+}
+const camYaw=()=>cam.view==='3d'?cam.yaw:0;
+// 画面の入力（右が+x、下が+y）を地面の向きに直す
+function toWorld(ix,iy){const y=camYaw(),c=Math.cos(y),s=Math.sin(y);return{x:c*ix+s*iy,y:-s*ix+c*iy}}
+function toScreenDir(wx,wy){const y=camYaw(),c=Math.cos(y),s=Math.sin(y);return{x:c*wx-s*wy,y:s*wx+c*wy}}
+
+// ---------- 地面と動かない物 ----------
+let worldGroup=null;
+const propViews=new Map();let storeApples=[],houseViews=[],burrowRings=[],lotRings=[];
+const TREE_C=[0x4f7a2e,0x5c8a34,0x3f6a2a,0x6b913a];
+function mesh(geo,c,parent,x,y,z,sx,sy,sz,cast){const m=new THREE.Mesh(geo,typeof c==='number'?mat(c):c);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=cast!==false;m.receiveShadow=true;parent.add(m);return m}
+const CYL=new THREE.CylinderGeometry(.2,.34,1,6),ICO=new THREE.IcosahedronGeometry(1,0),CONE4=new THREE.ConeGeometry(1,1,4),CONE=new THREE.ConeGeometry(.24,.95,4),SPH=new THREE.IcosahedronGeometry(1,1);
+function buildScene(){
+ if(worldGroup){scene.remove(worldGroup);worldGroup.traverse(o=>{if(o.geometry&&o.geometry!==BOXG&&![CYL,ICO,CONE4,CONE,SPH,DISC,TOWER,CONE8,LANEG].includes(o.geometry))o.geometry.dispose()})}
+ propViews.clear();for(const [,v] of VIEWS)scene.remove(v.g);VIEWS.clear();
+ const gr=new THREE.Group();worldGroup=gr;scene.add(gr);
+ const rr=mulberry32(12345),R=(a,b)=>a+rr()*(b-a),pk=a=>a[Math.floor(rr()*a.length)];
+ // 地面のテクスチャ（Anymalのドット調）
+ const SP=MAP+44,cvs=document.createElement('canvas');cvs.width=cvs.height=1024;const x2=cvs.getContext('2d'),N=160,CS=1024/N,WS=SP/N;
+ const hsh=(i,j,k)=>{const t=Math.sin(i*127.1+j*311.7+k*74.7)*43758.5453;return t-Math.floor(t)};
+ const PAL={meadow:['#76a348','#6a9440','#7fab50','#5f8a3a','#86b356'],forest:['#36522a','#3d5a2b','#476a30','#2f4a24'],dirt:['#9c865e','#a38d64','#8d7650'],path:['#b39a6a','#a8905f']};
+ const used=new Set(fams.map(f=>f.lot));
+ for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+  const x=-SP/2+(i+.5)*WS+C,y=-SP/2+(j+.5)*WS+C,own=hsh(i,j,2),blk=hsh(i>>1,j>>1,1);
+  const inside=x>0&&y>0&&x<MAP&&y<MAP;let pal=inside?PAL.meadow:PAL.forest;
+  let col=pal[Math.floor((own<.3?own/.3:blk)*pal.length)%pal.length];
+  if(inside){
+   if(Math.hypot(x-C,y-C)<9)col=own<.5?'#9c865e':'#a38d64';
+   LOTS.forEach((l,li)=>{const d=Math.hypot(x-l.x,y-l.y);if(d<3.4)col=used.has(li)?(own<.5?'#a38d64':'#9c865e'):(own<.5?'#93a86a':'#8aa062')});
+   RELAYS.forEach(r=>{const d=Math.hypot(x-r.x,y-r.y);if(d<3.6)col=own<.5?'#7fa6b8':'#88aebf'});
+   burrows.forEach(b=>{const d=Math.hypot(x-b.x,y-b.y);if(d<3)col=b.kind==='kamo'?(own<.5?'#7fa66a':'#88ad70'):b.kind==='kame'?(own<.5?'#cdbb8a':'#c2b07e'):(own<.5?'#9a6a3c':'#a8743f')});
+  }
+  x2.fillStyle=col;x2.fillRect(Math.floor(i*CS),Math.floor(j*CS),Math.ceil(CS)+1,Math.ceil(CS)+1)}
+ {const cp=document.createElement('canvas');cp.width=cp.height=1024;const c2=cp.getContext('2d');for(let pass=0;pass<2;pass++){c2.clearRect(0,0,1024,1024);c2.drawImage(cvs,0,0);x2.globalAlpha=.22;[[2,0],[-2,0],[0,2],[0,-2]].forEach(([dx,dy])=>x2.drawImage(cp,dx,dy))}x2.globalAlpha=1}
+ const tex=new THREE.CanvasTexture(cvs);tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ const under=new THREE.Mesh(new THREE.PlaneGeometry(900,900),new THREE.MeshLambertMaterial({color:0x2f4a24}));under.rotation.x=-Math.PI/2;under.position.y=-.5;gr.add(under);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(SP,SP),new THREE.MeshLambertMaterial({map:tex,color:0xb4b4b4}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;gr.add(ground);
+ // 外周の森（Anymalの壁）
+ const wall=[];for(let v=-C-4;v<=C+4;v+=4.5)[[v,-C-3],[v,C+3],[-C-3,v],[C+3,v]].forEach(([x,z])=>wall.push({x:x+R(-1.5,1.5),z:z+R(-1.5,1.5),s:R(1.3,2),c:pk(TREE_C)}));
+ const inst=(geo,list,setFn)=>{const m=new THREE.InstancedMesh(geo,new THREE.MeshLambertMaterial(),Math.max(1,list.length));m.count=list.length;const o=new THREE.Object3D(),cc=new THREE.Color();list.forEach((it,i)=>{o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.set(1,1,1);setFn(o,it);o.updateMatrix();m.setMatrixAt(i,o.matrix);cc.setHex(it.c);m.setColorAt(i,cc)});m.castShadow=true;m.receiveShadow=true;gr.add(m);return m};
+ inst(new THREE.CylinderGeometry(.22,.32,2,6),wall.map(t=>Object.assign({},t,{c:0x5a4632})),(o,t)=>{o.position.set(t.x,t.s,t.z);o.scale.set(t.s,t.s,t.s)});
+ inst(new THREE.IcosahedronGeometry(1.6,0),wall,(o,t)=>{o.position.set(t.x,2.7*t.s,t.z);o.scale.set(t.s,t.s*1.05,t.s);o.rotation.y=t.x});
+ // 木・草むら・箱
+ for(const p of props){const g3=new THREE.Group();g3.position.set(p.x-C,0,p.y-C);gr.add(g3);const v={g:g3,fruit:[]};
+  if(p.k==='tree'){const s=R(.9,1.3);mesh(CYL,0x5a4632,g3,0,2.2*s,0,s,4.4*s,s);mesh(ICO,pk(TREE_C),g3,0,4.6*s,0,.95*s,.85*s,.95*s);
+   for(const [a,b] of [[.6,.3],[-.5,-.4],[.1,.7]])v.fruit.push(mesh(BOXG,0xe0533f,g3,a*s,4.1*s,b*s,.28,.28,.28,false))}
+  else if(p.k==='bush'){for(const [a,b,s] of [[-.5,0,.75],[.5,.1,.7],[0,-.35,.85]])mesh(ICO,pk([0x4f8a3b,0x5c9a45,0x69a852]),g3,a,s*.55,b,s,s*.7,s);
+   for(const [a,b] of [[.3,.5],[-.4,.4]])v.fruit.push(mesh(BOXG,0xe0533f,g3,a,.9,b,.2,.2,.2,false))}
+  else{v.box=mesh(BOXG,0xb9895a,g3,0,.7,0,1.4,1.4,1.4);mesh(BOXG,0x7a5230,v.box,0,0,.51,1.02,.12,.02,false)}
+  propViews.set(p,v)}
+ // 空き地・中継地点・貯蔵庫・巣穴
+ lotRings=[];LOTS.forEach((l,i)=>{if(used.has(i))return;const r=new THREE.Mesh(new THREE.RingGeometry(2.7,3.1,32),flatMat(0xf3ead6,.55));r.rotation.x=-Math.PI/2;r.position.set(l.x-C,.06,l.y-C);gr.add(r)});
+ for(const r of RELAYS){const g3=new THREE.Group();g3.position.set(r.x-C,0,r.y-C);gr.add(g3);mesh(CYL,0x6b4428,g3,0,2,0,.6,4,.6);r.flag=mesh(BOXG,0x3f7fc4,g3,.9,3.6,0,1.8,1,.08)}
+ {const g3=new THREE.Group();gr.add(g3);mesh(BOXG,0xc48a4a,g3,0,1.5,0,5.6,3,3.4);const roof=mesh(CONE4,0x8a5a32,g3,0,3.9,0,4.6,1.8,3.2);roof.rotation.y=Math.PI/4;
+  storeApples=[];for(let i=0;i<12;i++)storeApples.push(mesh(BOXG,0xe0533f,g3,-2.2+(i%6)*.88,.35+Math.floor(i/6)*.55,1.95,.45,.45,.45,false))}
+ burrowRings=burrows.map(b=>{buildBurrow(b,gr);const r=new THREE.Mesh(new THREE.RingGeometry(3,3.5,32),flatMat(0xf6c445,.85));r.rotation.x=-Math.PI/2;r.position.set(b.x-C,.08,b.y-C);r.visible=false;gr.add(r);return r});
+ houseViews=fams.map(()=>null);
+ const pr=new THREE.Mesh(new THREE.OctahedronGeometry(.36,0),new THREE.MeshBasicMaterial({color:0xa9c94b,fog:false}));pr.scale.set(1,1.35,1);gr.add(pr);playerRing=pr;
+}
+let playerRing=null;
+// 家は10段階それぞれ別の形。屋根・旗・飾りが家族の色になる
+const DISC=new THREE.CylinderGeometry(1,1,1,20),TOWER=new THREE.CylinderGeometry(1,1,1,8),CONE8=new THREE.ConeGeometry(1,1,8);
+function buildHouse(f){
+ const g3=new THREE.Group(),st=f.stage,lk=lookFor(f.sp,f.col),col=f.taken?0x4a4d56:lk.c1,col2=f.taken?0x2e3038:lk.c2,WALL=f.taken?0x8c8578:0xe8d3a8,WOOD=f.taken?0x4a3a2c:0x7a5230,DARK=f.taken?0x2e241c:0x6b4428;
+ const ring=(n,r,rz,fn)=>{for(let k=0;k<n;k++){const a=k/n*Math.PI*2;fn(Math.cos(a)*r,Math.sin(a)*r*rz,a)}};
+ const roof=(x,y,z,w,h,d,c)=>{const m=mesh(CONE4,c,g3,x,y+h/2,z,w*.83,h,d*.83);m.rotation.y=Math.PI/4;return m};
+ const flag=(x,z,h)=>{mesh(CYL,DARK,g3,x,h/2,z,.35,h,.35);mesh(BOXG,col,g3,x+.55,h-.35,z,1.1,.6,.06)};
+ const fence=(r,n)=>ring(n,r,.9,(x,z,a)=>{if(Math.abs(a-Math.PI/2)<.35)return;mesh(BOXG,WOOD,g3,x,.5,z,.28,1,.28)});
+ const flowers=(list)=>{for(const [a,b] of list){mesh(SPH,col,g3,a,.3,b,.3,.3,.3,false);mesh(SPH,0xffe37a,g3,a,.47,b,.12,.12,.12,false)}};
+ const door=(z,s)=>mesh(BOXG,DARK,g3,0,.6*s,z,.9*s,1.2*s,.06),win=(x,y,z)=>mesh(BOXG,0x8fbfd1,g3,x,y,z,.7,.7,.06);
+ if(st===1){mesh(DISC,0xc9d97a,g3,0,.06,0,1.8,.12,1.6,false);ring(12,2.2,.85,(x,z)=>mesh(CONE,0x5d8f3e,g3,x,.45,z,1.2,1.2,1.2))}
+ else if(st===2){mesh(DISC,0xd8c27a,g3,0,.08,0,1.9,.16,1.7,false);ring(12,2.3,.85,(x,z)=>mesh(CONE,0x5d8f3e,g3,x,.45,z,1.2,1.2,1.2));ring(8,1.6,.85,(x,z,a)=>{mesh(BOXG,0xb89a55,g3,x,.2,z,.8,.25,.3).rotation.y=-a});flag(-2.4,-1.2,1.6)}
+ else if(st===3){mesh(DISC,0xd8b675,g3,0,.08,0,2,.16,1.8,false);ring(14,2.2,.9,(x,z,a)=>{mesh(BOXG,0x8a5a32,g3,x,.28,z,.95,.45,.38).rotation.y=-a});flag(-2.6,-1.4,1.9)}
+ else if(st===4){mesh(DISC,0xd8b675,g3,0,.08,0,2,.16,1.8,false);ring(14,2.2,.9,(x,z,a)=>{mesh(BOXG,0x8a5a32,g3,x,.28,z,.95,.45,.38).rotation.y=-a});
+  for(const sg of [-1,1]){const m=mesh(BOXG,col,g3,sg*.75,1.1,-.9,1.9,.14,2);m.rotation.z=sg*.75}mesh(BOXG,DARK,g3,0,1.75,-.9,.16,.16,2.1);fence(3.3,12);flag(-2.9,-1.6,2.1)}
+ else if(st===5){mesh(BOXG,WALL,g3,0,.8,-.3,2.6,1.6,2.2);roof(0,1.6,-.3,2.6,1.3,2.2,col);door(.81,.8);ring(8,2.6,.9,(x,z)=>mesh(CONE,0x5d8f3e,g3,x,.4,z,1,1,1))}
+ else if(st===6){mesh(BOXG,WALL,g3,0,.9,-.3,3,1.8,2.4);roof(0,1.8,-.3,3,1.5,2.4,col);door(.91,.85);win(-.95,1,.91);mesh(BOXG,0x9a9088,g3,.9,2.7,-.6,.4,1,.4);fence(3.4,12);flowers([[-2.4,1.9],[2.4,1.9]])}
+ else if(st===7){mesh(BOXG,WALL,g3,0,1.2,0,4,2.4,3.2);roof(0,2.4,0,4,2,3.2,col);door(1.61,1);win(-1.3,1.4,1.61);win(1.3,1.4,1.61);mesh(BOXG,0x9a9088,g3,1.2,3.6,-.6,.45,1.2,.45)}
+ else if(st===8){mesh(BOXG,WALL,g3,-.6,1.2,0,3.8,2.4,3.2);roof(-.6,2.4,0,3.8,2,3.2,col);door(1.61,1).position.x=-.6;win(-1.8,1.4,1.61);win(.6,1.4,1.61);
+  mesh(BOXG,0xdcc59a,g3,2.3,.8,.3,2,1.6,2.2);roof(2.3,1.6,.3,2,1.1,2.2,col2);fence(4.6,16);flowers([[-3.2,2.4],[3.4,2.4],[-3.6,-.8]])}
+ else if(st===9){mesh(BOXG,WALL,g3,0,1.2,0,4.4,2.4,3.4);mesh(BOXG,col2,g3,0,2.45,0,4.7,.18,3.7);mesh(BOXG,WALL,g3,0,3.5,0,3.8,2,3);roof(0,4.5,0,3.8,2,3,col);door(1.71,1);win(-1.4,1.4,1.71);win(1.4,1.4,1.71);win(-1,3.6,1.51);win(1,3.6,1.51);flag(-3.2,1.6,3);flag(3.2,1.6,3)}
+ else{mesh(BOXG,WALL,g3,-.5,1.2,0,4.4,2.4,3.4);mesh(BOXG,col2,g3,-.5,2.45,0,4.7,.18,3.7);mesh(BOXG,WALL,g3,-.5,3.5,0,3.8,2,3);roof(-.5,4.5,0,3.8,2,3,col);door(1.71,1).position.x=-.5;win(-1.9,1.4,1.71);win(.9,1.4,1.71);win(-1.5,3.6,1.51);win(.5,3.6,1.51);
+  mesh(TOWER,WALL,g3,2.9,3,-.4,1.1,6,1.1);mesh(CONE8,col,g3,2.9,6.9,-.4,1.5,1.8,1.5);win(2.9,4.6,.72);mesh(CYL,DARK,g3,2.9,8.3,-.4,.25,1.2,.25);mesh(BOXG,col2,g3,3.4,8.6,-.4,1,.55,.06);
+  fence(5.2,18);flag(-3.8,2,3.2);flowers([[-3.4,2.8],[3.8,2.8],[-4,-1],[0,3.2],[1.6,3]])}
+ if(f.taken){mesh(CYL,0x2e241c,g3,-3.4,2,2.6,.5,4,.5);mesh(BOXG,0xda4a3d,g3,-2.6,3.5,2.6,1.6,.9,.08);for(const [x,z] of [[2.6,2.8],[3.2,2.2],[-1.5,3.2]])mesh(BOXG,0xe8e2d0,g3,x,.12,z,.7,.14,.16).rotation.y=x}
+ const p=famPos(f);g3.position.set(p.x-C,0,p.y-C);worldGroup.add(g3);return g3}
+// 敵のねぐらと見張り台
+const DENG=()=>{const g3=new THREE.Group();mesh(ICO,0x3a3d44,g3,0,.9,-.6,2.6,1.8,2.2);mesh(ICO,0x4a4d56,g3,-2,.5,.4,1.2,.9,1.1);mesh(ICO,0x4a4d56,g3,2.1,.45,.5,1.1,.8,1);const h=mesh(DISC,0x0f0d0c,g3,0,.8,1.25,1,.8,.2,false);h.rotation.x=Math.PI/2;mesh(CYL,0x2e241c,g3,2.8,2.2,1.8,.5,4.4,.5);mesh(BOXG,0xda4a3d,g3,3.7,3.8,1.8,1.8,1,.08);for(const [x,z] of [[-1.6,2.4],[-.6,2.9],[1.2,2.6]])mesh(BOXG,0xe8e2d0,g3,x,.12,z,.8,.14,.18).rotation.y=x*2;return g3};
+const FORTG=()=>{const g3=new THREE.Group();for(const [x,z] of [[-.9,-.9],[.9,-.9],[-.9,.9],[.9,.9]])mesh(BOXG,0x7a5230,g3,x,1.6,z,.28,3.2,.28);mesh(BOXG,0x8a5a32,g3,0,3.2,0,2.6,.2,2.6);for(const [x,z,w,d] of [[0,-1.2,2.6,.15],[0,1.2,2.6,.15],[-1.2,0,.15,2.6],[1.2,0,.15,2.6]])mesh(BOXG,0x7a5230,g3,x,3.65,z,w,.7,d);const r=mesh(CONE4,0xa9c94b,g3,0,4.9,0,2.2,1.2,2.2);r.rotation.y=Math.PI/4;mesh(CYL,0x6b4428,g3,0,6,0,.3,1.4,.3);mesh(BOXG,0xa9c94b,g3,.55,6.4,0,1,.55,.06);return g3};
+// 草食のねぐらは種類ごとに別の形
+function buildBurrow(b,gr){const g3=new THREE.Group();g3.position.set(b.x-C,0,b.y-C);gr.add(g3);
+ if(b.kind==='kamo'){// 池とアシと藁の巣
+  mesh(DISC,0x5fa8c8,g3,0,.05,0,2.4,.1,2,false);mesh(DISC,0x8fd0e6,g3,.5,.07,-.3,1,.1,.8,false);
+  for(const [x,z,h] of [[-2,-1.2,1.8],[-2.3,-.6,1.4],[-1.7,-1.6,1.5],[2.1,-1,1.6],[2.4,-.4,1.2]]){mesh(BOXG,0x6f9a3c,g3,x,h/2,z,.14,h,.14);mesh(BOXG,0x7a5230,g3,x,h+.15,z,.2,.4,.2)}
+  mesh(DISC,0xd8c27a,g3,-1.2,.18,1.5,.9,.3,.8);mesh(DISC,0x241c14,g3,-1.2,.34,1.5,.5,.06,.45,false);mesh(SPH,0xf3eee6,g3,-1.1,.45,1.5,.2,.26,.2,false)}
+ else if(b.kind==='hari'){// 落ち葉の山ときのこ
+  mesh(ICO,0xb5672e,g3,0,.3,-.4,1.9,.95,1.6);mesh(ICO,0xd08a3a,g3,-.9,.25,.2,1.1,.6,1);mesh(ICO,0x9a4f24,g3,1,.22,.1,1,.55,.9);mesh(DISC,0x241c14,g3,0,.5,.95,.6,.5,.2,false).rotation.x=Math.PI/2;
+  for(const [x,z,sc] of [[1.9,1.2,1],[2.3,.7,.7],[-2,1.1,.8]]){mesh(CYL,0xf3eee6,g3,x,.3*sc,z,.5*sc,.6*sc,.5*sc);mesh(CONE8,0xd9534f,g3,x,.75*sc,z,.5*sc,.4*sc,.5*sc)}}
+ else{// 砂地と岩のほら穴
+  mesh(DISC,0xcdbb8a,g3,0,.05,0,2.5,.1,2.1,false);
+  for(const [x,z,sx,sy] of [[-1.3,-.8,1,.9],[1.3,-.8,1.1,1],[0,-1.3,1.3,1.3],[-1.8,.2,.7,.5],[1.9,.3,.7,.55]])mesh(ICO,0x8d9096,g3,x,sy*.5,z,sx,sy,sx*.9);
+  mesh(BOXG,0x7c7f86,g3,0,1.5,-.7,2.6,.45,1.4);mesh(DISC,0x241c14,g3,0,.6,-.1,.75,.5,.2,false).rotation.x=Math.PI/2;
+  mesh(SPH,0xf3eee6,g3,1,.2,1.2,.22,.2,.22,false);mesh(SPH,0xf3eee6,g3,1.4,.2,1,.2,.18,.2,false)}}
+
+// ---------- 動く物（毎フレーム同期） ----------
+const VIEWS=new Map();let frameId=0;
+function ghostify(v){v.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.castShadow=false}})}
+function av(key,look,scale,ghost){let v=VIEWS.get(key);if(!v||v.lk!==look){if(v)scene.remove(v.g);v=makeAnimal(look);v.lk=look;v.base=scale||1;v.g.scale.setScalar(v.base);if(ghost)ghostify(v);scene.add(v.g);v.ph=Math.random()*6;v.px=null;VIEWS.set(key,v)}v.f=frameId;return v}
+function placeA(v,x,y,ang,o){const wx=x-C,wz=y-C;let mv=false;if(v.px!==null){const d=Math.hypot(wx-v.px,wz-v.pz);if(d>.004){mv=true;v.ph+=d*2.6/v.base}}v.px=wx;v.pz=wz;pose(v,wx,wz,Math.PI/2-ang,v.ph,mv||!!(o&&o.mv),o);if(o&&o.flash)v.g.scale.setScalar(v.base*1.15);else v.g.scale.setScalar(v.base)}
+function ob(key,make){let v=VIEWS.get(key);if(!v){v={g:make()};scene.add(v.g);VIEWS.set(key,v)}v.f=frameId;return v}
+function sweep(){for(const [k,v] of VIEWS)if(v.f!==frameId){scene.remove(v.g);VIEWS.delete(k)}}
+let uid=0;const idOf=o=>o._id||(o._id=++uid);
+const FOODG=()=>{const g3=new THREE.Group();mesh(BOXG,0xe0533f,g3,0,.25,0,.5,.5,.5);mesh(BOXG,0x4f8a3b,g3,0,.6,0,.1,.25,.1,false);return g3};
+const MATG=()=>{const g3=new THREE.Group();mesh(BOXG,0x9a6a3c,g3,0,.15,0,1,.18,.32);mesh(BOXG,0x8a5a32,g3,0,.35,0,.9,.18,.3).rotation.y=.5;return g3};
+const DEBG=()=>{const g3=new THREE.Group();for(let k=0;k<4;k++)mesh(BOXG,0x8c7b6a,g3,(k-1.5)*.45,.18,(k%2)*.35,.5,.35,.4).rotation.y=k;return g3};
+const LANEG=new THREE.PlaneGeometry(1,1);LANEG.rotateX(-Math.PI/2);
+const TELE=()=>{const m=new THREE.Mesh(LANEG,flatMat(0xda4a3d,0));m.renderOrder=3;return m};
+const CONEV=()=>{const g3=new THREE.Group();const m=new THREE.Mesh(new THREE.CircleGeometry(9,18,-1.05,2.1),flatMat(0xd9534f,.14));m.rotation.x=-Math.PI/2;m.position.y=.09;g3.add(m);return g3};
+
+// ---------- 頭の上の文字 ----------
+const labLayer=document.getElementById('labels'),labPool=[];let labN=0;const vtmp=new THREE.Vector3();
+function proj(x,y,h){vtmp.set(x-C,h||0,y-C).project(activeCam());return{X:(vtmp.x*.5+.5)*W,Y:(-vtmp.y*.5+.5)*H,ok:vtmp.z<1}}
+const LABC={'#f6c445':'#f6c445','#f2a3bf':'#f39bb0','#3f7fc4':'#8fbfd1','#8a5a32':'#e8a23d','#9a7650':'#c9a26a','#d9534f':'#ff8a7d','#f06d8e':'#f39bb0','#a9c94b':'#a9c94b'};
+function lab(x,y,h,text,bg,fg,bar,barC,bare){if(P&&dist(P,{x,y})>48)return;const p=proj(x,y,h);if(!p.ok||p.X<-80||p.X>W+80||p.Y<-30||p.Y>H+30)return;
+ let el=labPool[labN];if(!el){el=document.createElement('div');el.className='lab';labLayer.appendChild(el);labPool.push(el)}labN++;
+ const k=text+'|'+bg+'|'+fg+'|'+(bar==null?'':Math.round(bar*20));if(el._k!==k){el._k=k;el.className='lab'+(bare?' bare':'');el.innerHTML=esc(text)+(bar!=null?(bare?'<i style="background:linear-gradient(90deg,'+barC+' '+Math.round(clamp(bar,0,1)*100)+'%,rgba(10,8,6,.72) 0)"></i>':'<i style="width:'+Math.round(clamp(bar,0,1)*100)+'%;background:'+barC+'"></i>'):'');el.style.color=LABC[bg]||'#efebdc'}
+ el.style.transform='translate('+Math.round(p.X)+'px,'+Math.round(p.Y)+'px) translate(-50%,-50%)';el.style.display='block'}
+function labEnd(){for(let i=labN;i<labPool.length;i++)if(labPool[i].style.display!=='none')labPool[i].style.display='none';labN=0}
+
+// ---------- 描画 ----------
+function draw(dt){
+ frameId++;updateCamera(dt);
+ const f0=me();
+ // 木・草むら・箱
+ for(const [p,v] of propViews){v.g.position.x=p.x-C+(p.sh>0?Math.sin(time*80)*.12:0);v.fruit.forEach(m=>m.visible=p.cd<=0);if(v.box)v.box.visible=p.cd<=0}
+ // 家
+ fams.forEach((f,i)=>{const k=f.stage+'|'+f.sp+'|'+f.col+'|'+(f.taken?1:0);if(!houseViews[i]||houseViews[i].userData.k!==k){if(houseViews[i])worldGroup.remove(houseViews[i]);houseViews[i]=buildHouse(f);houseViews[i].userData.k=k}
+  const p=famPos(f),look=lookFor(f.sp,f.col),home=f.taken?0:Math.min(8,f.kids-f.walk-f.patrol);
+  if(f.taken){const n=Math.min(3,f.kids-f.walk),ti=fams.filter((x,j)=>x.taken&&j<i).length;for(let k2=0;k2<n;k2++)placeA(av('ev'+i+'_'+k2,look,.55),STORE.x-5+ti*1.6,STORE.y+3.2+k2*1.1,Math.PI/2)}
+  const hr=f.stage>=10?6:f.stage>=8?5.2:f.stage>=7?4:f.stage>=5?3.2:2.7;for(let k2=0;k2<home;k2++){const a=k2/Math.max(1,home)*Math.PI*2+time*.15;const ch=f.cheerT>0;placeA(av('h'+i+'_'+k2,look,.62),p.x+Math.cos(a)*hr,p.y+Math.sin(a)*hr*.85,ch&&P?Math.atan2(P.y-p.y,P.x-p.x):a+Math.PI/2,ch?{y:Math.abs(Math.sin(time*9+k2*1.3))*.7,mv:true}:undefined)}
+  if(f.cheerT>0)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,f.cheerMsg||'わーい！','#f6c445','#2f2a22');
+  for(let k2=0;k2<(f.taken?0:f.patrol);k2++){const a=time*.6+k2*Math.PI*2/f.patrol;placeA(av('pt'+i+'_'+k2,look,.72),p.x+Math.cos(a)*5.5,p.y+Math.sin(a)*4.8,a+Math.PI/2)}
+  const carrying=lost.some(l=>l.state==='follow'&&l.fam===i);
+  lab(p.x,p.y,f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6,(i===0?'★':f.pid?'◆':'')+f.name+'家　'+(f.taken?'乗っ取られた':vName(f.sp,f.col)+'・'+f.kids+'匹'),f.taken?'#d9534f':i===0?'#a9c94b':'#2f2a22','#2f2a22',!f.taken&&f.dur<durMax(f.stage)?f.dur/durMax(f.stage):null,'#e8913a')});
+ for(const i of emptyLots())lab(LOTS[i].x,LOTS[i].y,.5,'空き地','rgba(255,250,240,.55)','#6d6252');
+ for(const d of S.dens){const l=LOTS[d.lot],v=ob('den'+d.lot,DENG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,5.4,'オオカミのねぐら','#d9534f','#fff')}
+ for(const li of S.forts){const l=LOTS[li],v=ob('fort'+li,FORTG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,7.4,'見張り台','#a9c94b','#fff')}
+ // 中継地点・貯蔵庫・巣穴
+ RELAYS.forEach((r,ri2)=>{const n=r.list.length;for(let k2=0;k2<Math.min(n,10);k2++){const e=r.list[k2],f=fams[e.fam];placeA(av('r'+ri2+'_'+k2,lookFor(f.sp,f.col),.55),r.x-2.5+(k2%5)*1.2,r.y+1.6+Math.floor(k2/5)*1.1,Math.PI/2)}
+  if(r.flag){const mm=mat(r.taken?0xda4a3d:0x3f7fc4);if(r.flag.material!==mm)r.flag.material=mm}
+  lab(r.x,r.y,5,r.taken?'中継地点（敵に取られた）':'中継地点'+(n?'・預かり'+(n>10?'10+'+(n-10):n):'')+(n>=2?'・守りあり':''),r.taken?'#d9534f':'#3f7fc4','#fff')});
+ storeApples.forEach((m,i)=>m.visible=i<Math.min(12,S.stock));
+ {const ev=fams.filter(f=>f.taken).length;lab(STORE.x,STORE.y,6.4,'貯蔵庫 '+S.stock+(ev?'・避難'+ev+'家族':'')+(S.stock>=20?'（狙われやすい）':''),'#8a5a32','#fff')}
+ const guiding=new Set(mobs.filter(m=>m.state==='follow').map(m=>m.bur));
+ burrows.forEach((b,bi)=>{burrowRings[bi].visible=false;lab(b.x,b.y,2.2,MOBS[b.kind].n+'の巣穴','#9a7650','#fff')});
+ // アイテム・がれき
+ for(const it of items){const v=ob('i'+idOf(it),it.k==='food'?FOODG:MATG);v.g.position.set(it.x-C,.2+Math.abs(Math.sin(time*4+it.x))*.35,it.y-C);v.g.rotation.y=time*1.5}
+ for(const d of debris){const v=ob('d'+idOf(d),DEBG);v.g.position.set(d.x-C,0,d.y-C)}
+ // 倒れた場所
+ for(const m of markers){placeA(av('m'+idOf(m),lookFor(f0.sp,f0.col),1),m.x,m.y,1.3,{rz:1.4,y:-.15});lab(m.x,m.y,2.2,'たすけて（'+m.n+'匹）','#d9534f','#fff')}
+ // 捕まった子
+ for(const l of lost){if(l.state!=='captive')continue;const f=fams[l.fam];placeA(av('l'+idOf(l),lookFor(f.sp,f.col),.62),l.x,l.y,l.ang||0);lab(l.x,l.y,2,(l.own?'うちの子':f.name+'家の子')+'（捕まった）','#f2a3bf','#2f2a22')}
+ // 迷子
+ for(const l of lost){if(l.state!=='wander')continue;const f=fams[l.fam];placeA(av('l'+idOf(l),lookFor(f.sp,f.col),.62),l.x,l.y,l.ang);lab(l.x,l.y,2,l.own?'うちの子':f.name+'家の子',l.own?'#f2a3bf':'#f6c445','#2f2a22')}
+ // 草食の群れ
+ const tagged=new Set();
+ for(const m of mobs){const v=av('mb'+idOf(m),MOBLOOK[m.kind],1);placeA(v,m.x,m.y,m.ang,{y:m.state==='home'?-(1-Math.max(0,m.fade))*.8:0});
+  if(m.state==='home'&&!m.self)lab(m.x,m.y,1.6+(1-m.fade)*1.5,'♥','#f06d8e','#fff');
+  else if(M.pals&&m.state==='follow'){const kk=m.kind+'|'+m.grp;if(!tagged.has(kk)){tagged.add(kk);
+    const tip=pal.cower?'…':m.ft>HOMESICK?'帰りたい…':m.kind==='kamo'?'':m.kind==='hari'?(pal.hariTgt?'スパイのにおい！':''):(pal.kameTgt?'あっちに迷子':'');
+    lab(m.x,m.y,1.9,m.d.n+(m.ft>=120?' ♥':'')+(tip?'　'+tip:''),m.ft>HOMESICK?'#f2a3bf':'#a9c94b','#fff')}}
+  else if(m.state!=='home'&&!tagged.has(m.grp)){tagged.add(m.grp);const n=mobs.filter(o=>o.grp===m.grp&&o.state!=='home').length;lab(m.x,m.y,1.9,m.d.n+'×'+n+(m.state==='flee'?' びっくり！':m.state==='follow'?' → 巣穴へ':''),'#a9c94b','#fff')}}
+ if(pal.duck)for(const p of props)if(p.has&&p.cd<=0&&dist(p,P)<13)lab(p.x,p.y,p.k==='tree'?6:2,'なにかある','#f6c445','#2f2a22');
+ // スパイ
+ for(const s of spies){const v=av('sp'+idOf(s),SPYLOOK,1);placeA(v,s.x,s.y,s.ang,{y:s.state==='hide'?-.12:0});
+  const cv2=ob('sc'+idOf(s),CONEV);cv2.g.visible=!!(P&&dist(s,P)<14&&s.state!=='hide');cv2.g.position.set(s.x-C,0,s.y-C);cv2.g.rotation.y=-s.ang;
+  if(s.state==='look')lab(s.x,s.y,1.4,'？','#2f2a22','#fff')}
+ // ゴースト
+ for(const gh of ghosts){const look=lookFor(gh.sp,gh.col);placeA(av('g'+idOf(gh),look,1,true),gh.x,gh.y,gh.ang);
+  for(let k2=0;k2<gh.kids;k2++){const t=(gh.kp&&gh.kp[k2])||gh;placeA(av('gk'+idOf(gh)+'_'+k2,look,.6,true),t.x,t.y,t.ang||gh.ang)}
+  lab(gh.x,gh.y,2.4,(gh.mode==='help'?'助太刀！ ':gh.emote>0?'♪ ':'')+gh.name+'（ゴースト）','#3f7fc4','#fff')}
+ // 敵
+ for(const e of enemies){const A=AT[e.type],v=av('e'+idOf(e),ENLOOK[e.type],e.d.boss?2:e.lead?1.45:1);
+  const o=e.as==='crouch'?{y:-.24,rx:.12}:e.as==='charge'?{rx:-.16,mv:true}:e.as==='recover'?{rz:Math.sin(time*9)*.12,y:-.08}:{};o.flash=e.flash>0;placeA(v,e.x,e.y,e.ang,o);
+  const tv=ob('t'+idOf(e),TELE),on=e.as==='crouch'||e.as==='charge';tv.g.visible=on;
+  if(on){if(e.as==='crouch'){e.lx0=e.x;e.ly0=e.y}const len=A.cs*A.ct+1.5,wd=(A.rad+.7)*2;tv.g.scale.set(wd,1,len);tv.g.rotation.y=Math.PI/2-e.cdir;tv.g.position.set(e.lx0-C+Math.cos(e.cdir)*len/2,.16,e.ly0-C+Math.sin(e.cdir)*len/2);
+   tv.g.material.opacity=e.as==='charge'?.55:e.locked?.5:.1+.2*(1-e.ct2/A.crouch);tv.g.material.color.setHex(e.locked||e.as==='charge'?0xff3b2a:0xe8a23d)}
+  const tag=e.fxT>0?e.fx:e.d.n;if(!e.amb||e.fxT>0)lab(e.x,e.y,e.d.boss?4.6:2.6,tag,e.fxT>0&&e.fx==='隙あり'?'#f6c445':'#d9534f',e.fxT>0&&e.fx==='隙あり'?'#2f2a22':'#fff',e.amb?null:e.hp/e.d.hp,'#d9534f')}
+ // プレイヤーと連れている子
+ if(P&&P.alive){const look=lookFor(f0.sp,f0.col);let k=0;
+  const pq=P.pounce&&time-P.pounce.t<.3?Math.sin((time-P.pounce.t)/.3*Math.PI):0,px2=(t)=>({x:t.x+(P.pounce?(P.pounce.x-t.x)*pq*.8:0),y:t.y+(P.pounce?(P.pounce.y-t.y)*pq*.8:0)});
+  for(let i=0;i<f0.walk&&i<walkPos.length;i++){const w=walkPos[i],t=px2(w);placeA(av('w'+i,look,.62),t.x,t.y,w.ang||0,{mv:pq>0})}
+  for(const l of lost)if(l.state==='follow'){const t=px2(l);const lf=fams[l.fam];placeA(av('l'+idOf(l),lookFor(lf.sp,lf.col),.62),t.x,t.y,l.ang||0,{mv:pq>0});
+   const sick=M.pals&&!l.own&&l.ft>HOMESICK;lab(t.x,t.y,1.9,(l.own?'うちの子':lf.name+'家')+(M.pals&&!l.own?' '+'♥'.repeat(hearts(l.ft)):'')+(sick?' 帰りたい…':''),sick?'#f2a3bf':'#f6c445','#2f2a22')}
+  const pv=av('player',look,1);placeA(pv,P.x,P.y,P.ang,{mv:P.lunge>0});pv.g.visible=!(P.inv>0&&Math.floor(time*20)%2);
+  playerRing.visible=true;playerRing.position.set(P.x-C,3.1+Math.sin(time*3)*.12,P.y-C);playerRing.rotation.y=time*2;
+  const hr=P.hp/100;lab(P.x,P.y,2.35,'','','',hr,hr<.25?'#da4a3d':hr<.5?'#e8a23d':'#7fcf5a',true)}
+ else if(playerRing)playerRing.visible=false;
+ sweep();renderer.render(scene,activeCam());labEnd();
+}
+const miniS=document.getElementById('miniS'),gS=miniS.getContext('2d');
+function drawMini(small){small=small===true;
+ const cvm=small?miniS:mini,g=small?gS:mini.getContext('2d');let s;if(small)s=cvm.width;else{const r=mini.getBoundingClientRect();s=Math.max(240,Math.round((r.width||300)*DPR));if(mini.width!==s){mini.width=s;mini.height=s}}
+ const k=s/MAP,u=small?s/96*1.15:s/170;g.setTransform(1,0,0,1,0,0);
+ const glowF=new Set(lost.filter(l=>l.state==='follow').map(l=>l.fam)),glowK=new Set(mobs.filter(m=>m.state==='follow').map(m=>m.kind)),pulse=1+Math.sin(time*5)*.35;g.fillStyle='#6a9440';g.fillRect(0,0,s,s);
+ g.fillStyle='rgba(156,134,94,.8)';g.beginPath();g.arc(C*k,C*k,9*k,0,7);g.fill();
+ LOTS.forEach((l,i)=>{if(!fams.some(f=>f.lot===i)){g.strokeStyle='rgba(239,235,220,.35)';g.lineWidth=u;g.beginPath();g.arc(l.x*k,l.y*k,3*k,0,7);g.stroke()}});
+ if(!small){g.fillStyle='rgba(47,74,36,.9)';for(const p of props)if(p.k==='tree'){g.beginPath();g.arc(p.x*k,p.y*k,1.2*k,0,7);g.fill()}}
+ fams.forEach((f,i)=>{const p=famPos(f),gl=small&&glowF.has(i),rr=(i===0?4.5:3.5)*u*(gl?pulse:1);g.fillStyle=vCss(f.sp,f.col);g.fillRect(p.x*k-rr,p.y*k-rr,rr*2,rr*2);g.strokeStyle=gl?'#f6c445':i===0?'#fff':'rgba(0,0,0,.6)';g.lineWidth=(i===0||gl?2:1)*u;g.strokeRect(p.x*k-rr,p.y*k-rr,rr*2,rr*2);
+  if(small)return;g.fillStyle='#efebdc';g.font=Math.round(9*u)+'px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText((i===0?'★':f.pid?'◆':'')+f.name,p.x*k,p.y*k-rr-3*u)});
+ RELAYS.forEach(r2=>{g.fillStyle=r2.taken?'#da4a3d':'#8fbfd1';g.beginPath();g.arc(r2.x*k,r2.y*k,3*u,0,7);g.fill()});
+ for(const d of S.dens){const l=LOTS[d.lot];g.fillStyle='#da4a3d';g.beginPath();g.moveTo(l.x*k,l.y*k-5*u);g.lineTo(l.x*k+5*u,l.y*k+4*u);g.lineTo(l.x*k-5*u,l.y*k+4*u);g.closePath();g.fill()}
+ for(const li of S.forts){const l=LOTS[li];g.fillStyle='#a9c94b';g.fillRect(l.x*k-2.5*u,l.y*k-2.5*u,5*u,5*u)}
+ fams.forEach(f=>{if(!f.taken)return;const p=famPos(f);g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.beginPath();g.moveTo(p.x*k-5*u,p.y*k-5*u);g.lineTo(p.x*k+5*u,p.y*k+5*u);g.moveTo(p.x*k+5*u,p.y*k-5*u);g.lineTo(p.x*k-5*u,p.y*k+5*u);g.stroke()});
+ g.fillStyle='#8a5a32';g.fillRect(C*k-4*u,C*k-4*u,8*u,8*u);
+ burrows.forEach(b=>{const gl=small&&glowK.has(b.kind);g.fillStyle='#3b2a1c';g.strokeStyle=gl?'#a9c94b':'#c9a26a';g.lineWidth=(gl?2:1)*u;g.beginPath();g.arc(b.x*k,b.y*k,2.6*u*(gl?pulse:1),0,7);g.fill();g.stroke()});
+ g.fillStyle='#a9c94b';for(const m of mobs)if(m.state!=='home'){g.beginPath();g.arc(m.x*k,m.y*k,1.8*u,0,7);g.fill()}
+ for(const l of lost)if(l.state==='wander'||l.state==='captive'){g.fillStyle=l.own?'#f39bb0':'#f6c445';g.beginPath();g.arc(l.x*k,l.y*k,2.2*u,0,7);g.fill()}
+ g.fillStyle='#da4a3d';for(const e of enemies){if(e.mode==='leave')continue;g.beginPath();g.arc(e.x*k,e.y*k,(e.d.boss?4:2.4)*u,0,7);g.fill()}
+ for(const m of markers){g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.beginPath();g.moveTo(m.x*k-3*u,m.y*k-3*u);g.lineTo(m.x*k+3*u,m.y*k+3*u);g.moveTo(m.x*k+3*u,m.y*k-3*u);g.lineTo(m.x*k-3*u,m.y*k+3*u);g.stroke()}
+ if(P){const px=P.x*k,py=P.y*k,fd=toWorld(0,-1),a=Math.atan2(fd.y,fd.x);g.fillStyle='rgba(255,255,255,.3)';g.beginPath();g.moveTo(px,py);g.arc(px,py,16*u,a-.6,a+.6);g.closePath();g.fill();g.fillStyle='#fff';g.strokeStyle='#11140f';g.lineWidth=1.5*u;g.beginPath();g.arc(px,py,3.2*u,0,7);g.fill();g.stroke()}
+}
+
+const $=id=>document.getElementById(id);
+function setT(id,v){const el=$(id);v=String(v);if(el.textContent!==v)el.textContent=v}
+function nextText(){const f=me();
+ if(!P.alive)return '倒れた…家で目を覚ますのを待つ';
+ if(f.taken)return '<b>うちの家</b> を取り返す（見張りのオオカミを追い払う）';
+ const atk=enemies.find(e=>!e.amb&&e.mode!=='leave'&&e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===0);if(atk)return '<b>'+atk.d.n+'</b> が うちの家 を狙っている';
+ if(M.pals){const a=lost.filter(l=>l.state==='follow'&&!l.own).length,b=mobs.filter(m=>m.state==='follow').length;if(a+b)return '仲間 <b>'+(a+b)+'匹</b>（助っ人'+a+'・探索'+b+'）　家や巣穴で帰せる'}
+ const car=lost.filter(l=>l.state==='follow');if(car.length){const nm=[...new Set(car.map(l=>l.own?'うちの家':fams[l.fam].name+'家'))];return '<b>'+esc(nm.slice(0,2).join('・'))+(nm.length>2?'ほか':'')+'</b> へ子を届ける（'+car.length+'匹）'}
+ const hm=mobs.find(m=>m.state==='follow');if(hm)return '<b>'+hm.d.n+'の群れ</b> を巣穴へ連れていく';
+ if(markers.length)return '倒れた場所の子を <b>助けに行く</b>';
+ if(S.ownLost>0)return 'はぐれた <b>うちの子</b> を探す（'+S.ownLost+'匹）';
+ if(S.food>=3&&f.kids<capOf(f.stage))return 'おうちで <b>子を増やせる</b>';
+ if(S.mat>=upCost(f.stage)&&f.stage<10)return 'おうちを <b>育てられる</b>';
+ if(spies.length)return 'どこかに <b>スパイ</b> がいる';
+ return '迷子や草食の群れを探して歩こう'}
+function hud(){
+ if(!S||!P)return;const f=me(),c=chian,cap=capOf(f.stage),cost=upCost(f.stage);
+ setT('chNum',c);$('chBar').style.width=c+'%';$('chRow').classList.toggle('low',c<30);
+ setT('fdNum',S.food);$('fdBar').style.width=Math.min(100,S.food/3*100/3)+'%';
+ setT('mtNum',S.mat);$('mtBar').style.width=(f.stage>=10?100:Math.min(100,S.mat/cost*100))+'%';
+ setT('kidNum',f.kids);setT('capNum','定員 '+cap);
+ if($('vitals').getAttribute('aria-expanded')==='true'){const it=[['散歩',f.walk+'匹'],['機嫌',Math.round(f.mood)],['迷子',S.ownLost+'匹'],['家',f.stage+'/10'],['耐久',f.dur+'/'+durMax(f.stage)],['パトロール',f.patrol+'匹'],['貯蔵庫',S.stock],['案内',(S.guided||0)+'回'],['図鑑',S.zukan.length+'/56']];
+  const h=it.map(a=>'<span><em>'+a[0]+'</em><b>'+a[1]+'</b></span>').join('');if($('vtMore').innerHTML!==h)$('vtMore').innerHTML=h}
+ const t=Math.max(0,Math.ceil(T.raid));setT('timeNum',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));$('lvBar').style.width=Math.max(0,Math.min(100,(1-T.raid/(T.raidMax||60))*100))+'%';
+ setT('ptNum','治安 '+(c<30?'低い':c<60?'ふつう':'高い')+' ・ '+M.n);
+ const nt=nextText();if($('nextCmp').innerHTML!==nt)$('nextCmp').innerHTML=nt;
+ ctxAct=findCtx();ctxBtn.style.display=ctxAct?'block':'none';if(ctxAct)setT('tCtx',ctxAct.l);
+ $('tDis').style.display=M.pals&&P.alive&&(lost.some(l=>l.state==='follow'&&!l.own)||mobs.some(m=>m.state==='follow'))?'block':'none';
+ miniS.style.display=M.pals?'block':'none';if(M.pals)drawMini(true);
+ layout();
+}
+
+// ---------- ループ ----------
+let last=performance.now(),hudT=0;
+function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(shake>0)shake-=dt;
+ if(S&&P&&!overlay)update(dt);
+ if(S&&P)draw(dt);else renderer.render(scene,cam3);
+ hudT-=dt;if(hudT<=0){hudT=.2;hud()}
+ if(hintT>0){hintT-=dt;if(hintT<=0)hintEl.className=''}
+ requestAnimationFrame(loop)}
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h)};
+try{const old=localStorage.getItem(SAVE_KEY);if(old&&!localStorage.getItem(saveKey('hosomen')))localStorage.setItem(saveKey('hosomen'),old)}catch(e){}
+resize();showTitle();setTimeout(layout,400);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
