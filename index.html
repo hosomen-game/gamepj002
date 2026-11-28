@@ -162,7 +162,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 <h2>遊び方（試作）</h2>
 <p><b>移動</b>：左下のスティック（キーボードはWASD・矢印）<br><b>カメラ</b>：画面を横にドラッグ（Q・Eで回転）。拡大縮小と真上視点は一時停止メニューから<br><b>攻撃</b>：右下の赤いボタン（Space）。木・草むら・箱をたたくと、まれにアイテムが出る<br><b>状況のボタン</b>：攻撃の上の緑のボタン（F）。おうち・寄付・修理</p>
 <h3>村の発展</h3>
-<p>右上の<b>小地図をタップすると一時停止</b>。村の発展は小地図の下に出る。スパイを捕まえると、1分だけ次の襲撃までの時間が見える。</p>
+<p>右上の<b>小地図をタップすると一時停止</b>。村の発展は小地図の下に出る。スパイを捕まえると、次の襲撃が1回中止になる。</p>
 <p>迷子を帰す・家を育てる・オオカミを追い払うと<b>村の発展</b>が増え（上限100）、中央の貯蔵庫が育つ。村の発展が15に届いてからは、根城や乗っ取られた家があるあいだ、少しずつ減る。<b>0になると村が落ち</b>、すべての土地がオオカミのなわばりになる。<b>育つほど相手が増える</b>：貯蔵庫Lv1は何も出ない、Lv2で空き地にオオカミが住みつく、Lv3で家への襲撃、Lv4で行列、Lv5でヌシのクマ。削られてLvが下がれば、相手も減る。0のまま倒れると、家を背負って1区画目から出直し（名前・図鑑・最高記録は残る）。草食の仲間も少しだけ戦えるが、こちらが攻撃を受けると1匹逃げる。</p>
 <h3>やること</h3>
 <p>・食料をおうちに持ち帰ると子が増える。材料でおうちが育つ（10段階）<br>
@@ -807,7 +807,7 @@ function update(dt){
   else if(s.state==='hide'){if(s.hx!==undefined)moveTo(s,s.hx,s.hy,5,dt);if(s.t<=0){s.state='look';s.t=rnd(1.5,3)}}
   else{s.x=clamp(s.x+Math.cos(s.ang)*4*dt,3,MAP-3);s.y=clamp(s.y+Math.sin(s.ang)*4*dt,3,MAP-3);if(s.t<=0){s.state='look';s.t=rnd(1.5,3);s.ang=rnd(0,6.3)}}
   if(P.alive){const d=dist(s,P);
-   if(d<1.5){spies.splice(i,1);devAdd(1);S.bonus=Math.min(30,S.bonus+6);T.spyShow=60;msg('スパイをつかまえた！ 1分のあいだ、次の襲撃までの時間が地図の下に見える');continue}
+   if(d<1.5){spies.splice(i,1);devAdd(1);S.bonus=Math.min(30,S.bonus+6);S.skipRaid=1;T.spyShow=60;msg(threat()<3?'スパイをつかまえた！':'スパイをつかまえた！ 次の襲撃は中止になった');continue}
    if(s.state!=='flee'&&s.state!=='hide'&&d<9){const a=Math.atan2(P.y-s.y,P.x-s.x);let df=Math.abs(((a-s.ang)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI);if(df<1.05){s.state='flee';s.ang=a+Math.PI+rnd(-.5,.5);s.t=2.2}}}}
  // ゴースト
  for(const gh of ghosts){gh.cd-=dt;gh.emote-=dt;
@@ -917,7 +917,7 @@ function update(dt){
  T.mob-=dt;if(T.mob<=0){const lowB=M.lowBoost&&chian<30;T.mob=rnd(30,45)*(lowB?.5:1);const grps=new Set(mobs.filter(m=>m.state!=='home').map(m=>m.grp));if(grps.size<(lowB?3:2)&&burrows.length){const bi=ri(0,burrows.length-1),b=burrows[bi];let x,y,tries=0;do{x=rnd(10,MAP-10);y=rnd(10,MAP-10);tries++}while(tries<60&&(burrows.some(b2=>b2.kind===b.kind&&Math.hypot(x-b2.x,y-b2.y)<30)||Math.hypot(x-P.x,y-P.y)<15));
   const gid=++mobGid,n=ri(3,5),d=MOBS[b.kind];for(let k=0;k<n;k++)mobs.push({kind:b.kind,d,x:x+rnd(-2,2),y:y+rnd(-2,2),state:'idle',t:rnd(0,2),ang:rnd(0,6.3),bur:bi,grp:gid,life:300,fade:0});msg(d.n+'の群れが巣穴に帰れなくなっているみたい')}}
  // タイマー
- T.raid-=dt;if(T.raid<=0){startRaid();T.raid=T.raidMax=(45+chian*.9)*3}
+ T.raid-=dt;if(T.raid<=0){if(S.skipRaid){S.skipRaid=0;lg('襲撃中止（スパイ）');msg('スパイを捕まえていたので、襲撃は来なかった')}else startRaid();T.raid=T.raidMax=(45+chian*.9)*3}
  T.npcLost-=dt;if(T.npcLost<=0){const lowB=M.lowBoost&&chian<30;T.npcLost=rnd(15,25)*(lowB?.5:1);if(lost.filter(l=>!l.own).length<(lowB?5:3))spawnNpcLost()}
  if(M.regen){T.regen-=dt;if(T.regen<=0){T.regen=30;fams.forEach((fm,fi)=>{if(fm.dur<durMax(fm.stage)&&!enemies.some(e=>e.mode==='raid'&&e.tgt&&e.tgt.fi===fi))fm.dur++})}}
  T.spy-=dt;if(T.spy<=0){T.spy=rnd(40,60);if(thr>=2&&spies.length<2&&Math.random()<1-chian/120){const p=edgePoint();spies.push({x:clamp(p.x,4,MAP-4),y:clamp(p.y,4,MAP-4),ang:rnd(0,6.3),state:'walk',t:2,life:150});msg('どこかにスパイが紛れ込んだみたい…')}}
@@ -1345,7 +1345,7 @@ function hud(){
  if($('vitals').getAttribute('aria-expanded')==='true'){const it=[['散歩',f.walk+'匹'],['機嫌',Math.round(f.mood)],['迷子',S.ownLost+'匹'],['家',f.stage+'/10'],['耐久',f.dur+'/'+durMax(f.stage)],['パトロール',f.patrol+'匹'],['貯蔵庫',S.stock],['村の発展',devNum()+'（最高'+Math.ceil(S.devMax||0)+'）'],['村',(S.gen||1)+'代目'],['案内',(S.guided||0)+'回'],['図鑑',S.zukan.length+'/56']];
   const h=it.map(a=>'<span><em>'+a[0]+'</em><b>'+a[1]+'</b></span>').join('');if($('vtMore').innerHTML!==h)$('vtMore').innerHTML=h}
  {const spy=T.spyShow>0,sr=$('stRaid');if((sr.style.display==='grid')!==spy)sr.style.display=spy?'grid':'none';
-  if(spy){const t=Math.max(0,Math.ceil(T.raid)),calm=threat()<3;setT('lvNum',calm?'襲撃なし':'襲撃まで');setT('timeNum',calm?'--':Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));$('lvBar').style.width=calm?'0%':Math.max(0,Math.min(100,(1-T.raid/(T.raidMax||60))*100))+'%'}}
+  if(spy){const t=Math.max(0,Math.ceil(T.raid)),calm=threat()<3;setT('lvNum',calm?'襲撃なし':S.skipRaid?'次の襲撃':'襲撃まで');setT('timeNum',calm?'--':S.skipRaid?'中止':Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));$('lvBar').style.width=calm?'0%':Math.max(0,Math.min(100,(1-T.raid/(T.raidMax||60))*100))+'%'}}
  setT('ptNum','村 '+devNum()+'・'+(S.gen||1)+'代目');
  ctxAct=findCtx();ctxBtn.style.display=ctxAct?'block':'none';if(ctxAct)setT('tCtx',ctxAct.l);
  $('tDis').style.display=M.pals&&P.alive&&(lost.some(l=>l.state==='follow'&&!l.own)||mobs.some(m=>m.state==='follow')||dogs.length)?'block':'none';
