@@ -167,9 +167,9 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 <p><b>移動</b>：左下のスティック（キーボードはWASD・矢印）<br><b>カメラ</b>：画面を横にドラッグ（Q・Eで回転）。拡大縮小と真上視点は一時停止メニューから<br><b>攻撃</b>：右下の赤いボタン（Space）。木・草むら・箱をたたくと、まれにアイテムが出る<br><b>状況のボタン</b>：攻撃の上の緑のボタン（F）。おうち・寄付・修理</p>
 <h3>村の発展</h3>
 <p>右上の<b>小地図をタップすると一時停止</b>。村の発展は小地図の下に出る。スパイを捕まえると、次の襲撃が1回中止になる。</p>
-<p>迷子を帰す・家を育てる・オオカミを追い払うと<b>村の発展</b>が増え（上限100）、中央の貯蔵庫が育つ。村の発展が15に届いてからは、根城や乗っ取られた家があるあいだ、少しずつ減る。<b>0になると村が落ち</b>、すべての土地がオオカミのなわばりになる。<b>育つほど相手が増える</b>（数も、Lv3で1.5倍・Lv4で2倍・Lv5で3倍になる。体力は変わらない）：貯蔵庫Lv1は何も出ない、Lv2で空き地にオオカミが住みつく（Lvが上がると、ヒョウ・ライオン・クマが住みつきに来ることもある。強い相手ほど、倒し切ったときに村が育つ）、Lv3で家への襲撃、Lv4で行列、Lv5でヌシのクマ。削られてLvが下がれば、相手も減る。0のまま倒れると、家を背負って1区画目から出直し（名前・図鑑・最高記録は残る）。草食の仲間も少しだけ戦えるが、こちらが攻撃を受けると1匹逃げる。</p>
+<p>迷子を帰す・家を育てる・オオカミを追い払うと<b>村の発展</b>が増え（上限100）、中央の貯蔵庫が育つ。村の発展が15に届いてからは、根城や乗っ取られた家があるあいだ、少しずつ減る。<b>0になると村が落ち</b>、すべての土地がオオカミのなわばりになる。<b>育つほど相手が増える</b>（数も、Lv3で2倍・Lv4で3倍・Lv5で4倍になる。体力は変わらない）：貯蔵庫Lv1は何も出ない、Lv2で空き地にオオカミが住みつく（Lvが上がると、ヒョウ・ライオン・クマが住みつきに来ることもある。強い相手ほど、倒し切ったときに村が育つ）、Lv3で家への襲撃、Lv4で行列、Lv5でヌシのクマ。削られてLvが下がれば、相手も減る。0のまま倒れると、家を背負って1区画目から出直し（名前・図鑑・最高記録は残る）。草食の仲間も少しだけ戦えるが、こちらが攻撃を受けると1匹逃げる。</p>
 <h3>鬼モード</h3>
-<p>村の発展が100、治安が90以上になると始まる。ヒョウ・ライオン・クマの群れが約90秒おきに来る。群れを4つ倒すとヌシのクマが現れ、倒すと2匹めが来る。2匹とも倒せば勝ち。村の発展が70を切ると負けで、鬼は引いていく。</p>
+<p>村の発展が100になると始まる。ヒョウ・ライオン・クマの群れが約90秒おきに来る。群れを4つ倒すとヌシのクマが現れ、倒すと2匹めが来る。2匹とも倒せば勝ち。村の発展が70を切ると負けで、鬼は引いていく。</p>
 <h3>やること</h3>
 <p>・食料をおうちに持ち帰ると子が増える。材料でおうちが育つ（10段階）<br>
 ・<b>迷子</b>（頭に「〇〇家の子」）にふれるとついてくる。その家に届けるか、青い旗の<b>中継地点</b>に預ける<br>
@@ -489,8 +489,8 @@ const COST={kid:12,grow:20,fix:2,fort:6};
 let fallDue=false,rebirthDue=false;
 // 脅威の段階＝貯蔵庫のLv。1:何も出ない　2:空き地に住みつく　3:家への襲撃　4:行列・コロシアム　5:ヌシのクマ。削られて下がれば、脅威も減る
 const threat=()=>S.fallen?1:devStage();
-const EMUL=[1,1,1,1.5,2,3],emul=()=>EMUL[threat()]||1,mulN=n=>{const x=n*emul(),f=Math.floor(x);return Math.max(1,f+(Math.random()<x-f?1:0))};
-// ---------- 鬼モード：村の発展100・治安90以上で始まる。群れを4つ倒すとヌシのクマ、倒すと2匹め。2匹とも倒せば勝ち。発展が70を切ると負け ----------
+const EMUL=[1,1,1,2,3,4],emul=()=>EMUL[threat()]||1,mulN=n=>{const x=n*emul(),f=Math.floor(x);return Math.max(1,f+(Math.random()<x-f?1:0))};
+// ---------- 鬼モード：村の発展100で始まる。群れを4つ倒すとヌシのクマ、倒すと2匹め。2匹とも倒せば勝ち。発展が70を切ると負け ----------
 const ONI={dev:100,chian:90,lose:70,packs:4,bosses:2,gap:[80,100],cd:300,max:4};
 let oniBossDue=false,oniEndDue='';
 const oniProg=()=>(S.oniK||0)+(S.oniB||0),oniGoal=ONI.packs+ONI.bosses;
@@ -498,7 +498,7 @@ function oniKill(){if(!S.oniOn||(S.oniK||0)>=ONI.packs)return;S.oniK=(S.oniK||0)
 function oniBossDown(){if(!S.oniOn)return;S.oniB=(S.oniB||0)+1;if(S.oniB>=ONI.bosses)oniEndDue='win';else oniBossDue=true}
 function oniSky(on){try{scene.background.set(on?0xc98a6a:0xa7b9a4);if(scene.fog&&scene.fog.color)scene.fog.color.set(on?0xc98a6a:0xa7b9a4)}catch(e){}}
 function oniStep(dt){if(T.oniCd>0)T.oniCd-=dt;
- if(!S.oniOn){if(S.wolves&&!S.fallen&&!colo.on&&!(T.oniCd>0)&&(S.dev||0)>=ONI.dev&&chian>=ONI.chian){S.oniOn=true;S.oniK=0;S.oniB=0;oniBossDue=false;oniEndDue='';T.parade=Math.min(T.parade,12);T.sq=Math.min(T.sq,30);oniSky(true);shake=Math.max(shake,.5);
+ if(!S.oniOn){if(S.wolves&&!S.fallen&&!colo.on&&!(T.oniCd>0)&&(S.dev||0)>=ONI.dev){S.oniOn=true;S.oniK=0;S.oniB=0;oniBossDue=false;oniEndDue='';T.parade=Math.min(T.parade,12);T.sq=Math.min(T.sq,30);oniSky(true);shake=Math.max(shake,.5);
    warn('鬼モード！ 強い群れが次々に来る。群れを'+ONI.packs+'つ倒すとヌシのクマが出る。2匹とも倒せば勝ち。村の発展が'+ONI.lose+'を切ると負け','鬼');lg('== 鬼モード開始 ==')}return}
  T.boss=Math.max(T.boss,240);
  if(oniBossDue&&!enemies.some(e=>e.d.boss)){oniBossDue=false;spawnEnemy('boss','go',raidTarget());warn((S.oniB?'2匹めの':'')+'ヌシのクマが現れた！'+(S.oniB?' これを倒せば勝ち':''),'鬼')}
@@ -625,7 +625,7 @@ function turfStep(dt){
  squatStep(dt);
  fams.forEach((fm,i)=>{if(fm.sg&&!enemies.some(e=>e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===i&&e.mode!=='leave'))fm.sg=0});
  fams.forEach((fm,i)=>{if(fm.taken&&!enemies.some(e=>e.guardFam===i&&e.mode!=='leave')){fm.taken=false;fm.dur=durMax(fm.stage);S.bonus=Math.min(30,S.bonus+4);devAdd(3);if(i===0&&S.fallen){S.fallen=false;S.arrT=35;T.raid=T.raidMax=Math.max(T.raid,120);T.sq=Math.max(T.sq,120);msg('うちの家を取り返した！ 出直しはまぬがれた。なわばりを倒して、村を立て直そう')}else if(i===0)msg('うちの家を取り返した！ 家族が戻ってきた');else{S.food+=2;msg(fm.name+'家を取り返した！ お礼に食料2')}}});
- for(let i=S.dens.length-1;i>=0;i--){const d=S.dens[i];if(!enemies.some(e=>e.par===d.par&&e.mode!=='leave'&&e.hp>0)){S.dens.splice(i,1);devAdd(3+SQRANK[d.ty||'wolf']);oniKill();S.bonus=Math.min(30,S.bonus+4);S.food+=2;warn('オオカミの根城を討伐し切った！ '+lotName(d.lot)+'に戻った（食料2）','奪還');sceneDirty=true}}
+ for(let i=S.dens.length-1;i>=0;i--){const d=S.dens[i];if(!enemies.some(e=>e.par===d.par&&e.mode!=='leave'&&e.hp>0)){S.dens.splice(i,1);devAdd(3+SQRANK[d.ty||'wolf']);oniKill();S.bonus=Math.min(30,S.bonus+4);S.food+=2;warn('根城を討伐し切った！ '+lotName(d.lot)+'に戻った（食料2）','奪還');sceneDirty=true}}
  for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(100,145)*(1+(S.dens.length-1)*.6);if(threat()>=3&&enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<Math.round(2*emul())){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken||f.carry)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
    if(best>=0){for(let k=mulN(1);k>0;k--)spawnEnemy('wolf','go',{kind:'house',fi:best},{x:l.x+rnd(-1,1),y:l.y+rnd(-1,1)}).siege=1;msg('根城からオオカミが'+(best===0?'うちの家':fams[best].name+'家')+'へ向かった',1)}}}}
  T.dev-=dt;if(T.dev<=0){T.dev=DEV.tick;devLose((S.dens.length+fams.filter(f=>f.taken).length)*2)}
@@ -679,7 +679,7 @@ function findCtx(){
  if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(!r.taken)return;if(enemies.some(e=>e.mode!=='leave'&&e.hp>0&&dist(e,r)<16)){msg('近くの敵を追い払うと、中継地点を取り返せる');return}r.taken=false;S.rTaken[i]=0;devAdd(2);S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
   for(const li of emptyLots())if(dist(P,LOTS[li])<5)return{l:'見張り台（材料'+COST.fort+'）',f:()=>{if(S.mat<COST.fort){msg('材料が'+COST.fort+'つ要る（今 '+S.mat+'）');return}S.mat-=COST.fort;devAdd(2);S.forts.push(li);msg('見張り台を建てた。オオカミは、空き地より先にここを壊しに来ることがある')}}}
  const h=famPos(me());if(dist(P,h)<6&&!me().taken&&!me().carry)return{l:'おうち',f:openHome};
- if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{if(S.food<1)return;S.food--;S.stock++;S.bonus=Math.min(30,S.bonus+.5);msg('貯蔵庫に食料を寄付した（貯蔵 '+S.stock+'。'+COST.grow+'たまるごとに村の家が1軒育つ）')}};
+ if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{if(S.food<1)return;const n=Math.min(S.food,COST.grow-S.stock%COST.grow);S.food-=n;S.stock+=n;S.bonus=Math.min(30,S.bonus+.5*n);msg('貯蔵庫に食料を'+n+'個寄付した（貯蔵 '+S.stock+'。'+COST.grow+'たまるごとに村の家が1軒育つ）')}};
  for(let i=1;i<fams.length;i++){const f=fams[i];if(f.dur<durMax(f.stage)&&dist(P,famPos(f))<6){return{l:S.mat>=COST.fix?'修理する':'修理（材料'+COST.fix+'）',f:()=>{if(S.mat<COST.fix){msg('材料が'+COST.fix+'つ要る（今 '+S.mat+'）');return}S.mat-=COST.fix;f.dur=Math.min(durMax(f.stage),f.dur+4);S.bonus=Math.min(30,S.bonus+1.5);msg(f.name+'家を修理した。治安アップ')}}}}
  return null}
 function doCtx(){if(ctxAct&&!overlay)ctxAct.f()}
@@ -970,7 +970,7 @@ function update(dt){
   if(m.life<=0){m.state='home';m.fade=1.5;m.self=1;continue}
   const near=P.alive?dist(m,P):999;
   if(m.state==='flee'){m.x=clamp(m.x+Math.cos(m.ang)*9*dt,4,MAP-4);m.y=clamp(m.y+Math.sin(m.ang)*9*dt,4,MAP-4);if(m.t<=0){m.state='idle';m.t=2}}
-  else if(P.lunge>0&&near<6&&!(M.pals&&m.state==='follow')){m.state='flee';m.ang=Math.atan2(m.y-P.y,m.x-P.x)+rnd(-.4,.4);m.t=1.6;if(mobMsgT<=0){msg(m.d.n+'を驚かせてしまった…ゆっくり近づこう');mobMsgT=4}}
+  else if(P.lunge>0&&near<6&&!(M.pals&&m.state==='follow')){m.state='flee';m.ang=Math.atan2(m.y-P.y,m.x-P.x)+rnd(-.4,.4);m.t=1.6;if(time-(P.scareT===undefined?-99:P.scareT)>25){msg(m.d.n+'を驚かせてしまった…ゆっくり近づこう');P.scareT=time}}
   else if(m.state==='follow'){m.ft=(m.ft||0)+dt;
    if(M.pals&&m.ft>LEAVE){m.state='home';m.fade=1.5;m.self=1;if(mobMsgT<=0){msg(m.d.n+'は、待ちきれずに自分で帰っていった',1);mobMsgT=4}continue}
    if(near>(M.pals?24:14)||!P.alive){m.state='idle';m.t=rnd(1,2);m.ft=0}
