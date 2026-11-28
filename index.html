@@ -154,7 +154,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
  <div class="legend"><span><i style="background:#fff"></i>自分</span><span><i style="background:#e8a23d"></i>家（色は家族ごと）</span><span><i style="background:#8fbfd1"></i>中継地点</span><span><i style="background:#3b2a1c;border:1px solid #c9a26a"></i>巣穴</span><span><i style="background:#f6c445"></i>迷子</span><span><i style="background:#f39bb0"></i>うちの子</span><span><i style="background:#a9c94b"></i>草食の群れ</span><span><i style="background:#da4a3d"></i>敵・根城（▲）・占拠の途中（○）・乗っ取り（×）</span><span><i style="background:#a9c94b"></i>見張り台</span></div>
  <div class="row"><button class="btn" data-close>つづける</button><button class="btn sub" id="bZukan">図鑑</button><button class="btn sub" id="bHelp">遊び方</button></div>
  <div class="row"><button class="btn sub" id="bView">視点：3D</button><button class="btn sub" id="bZi">近づく</button><button class="btn sub" id="bZo">離れる</button></div>
- <div class="row"><button class="btn sub" id="bTitle">タイトルへ</button><button class="btn sub" id="bNet">お隣さんを読み直す</button></div>
+ <div class="row"><button class="btn sub" id="bTitle">タイトルへ</button><button class="btn sub" id="bNet">カードを受け取り直す</button></div>
  <p class="note" id="netNote"></p>
 </div></div>
 <div class="screen" id="ovHelp"><div class="card">
@@ -180,7 +180,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 const MAP=168,C=MAP/2,SAVE_KEY='nonbiri_maigo_proto_v1';
 // モード：ほそめん版（不便で厳しめ）と Fable版（列が主役・詰まない）
 const MODES={
- online:{id:'online',n:'オンライン',sub:'お隣さんの家が建つ',desc:'ほかの人の家の名前・種類・色・段階を読み込み、お隣さんとして建てる。自分の表札も登録する。通信は始めたときと家を育てたときだけ。',net:true,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true},
+ online:{id:'online',n:'オンライン',sub:'お隣さんの家が建つ',desc:'ほかの人の家の名前・種類・色・段階を読み込み、お隣さんとして建てる。自分の表札も登録する。通信は1日1回、その日はじめて遊んだときだけ。',net:true,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true},
  offline:{id:'offline',n:'オフライン',sub:'通信なし',desc:'通信をいっさいしない。お隣さんはこの端末の中の家族だけ。遊びの中身はオンラインと同じ。',net:false,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
 let M=MODES.offline;
 const saveKey=()=>SAVE_KEY+'_fable';// オンラインとオフラインは同じ記録を使う
@@ -283,7 +283,7 @@ function makeGhosts(){
 function newGame(sp,col,name){
  const lots=shuffle([...Array(20).keys()]);
  const myLot=lots.splice(lots.findIndex(i=>i>=8),1)[0];
- fams=[{name,sp,col,lot:myLot,stage:1,dur:durMax(1),kids:2,walk:0,patrol:0,mood:60}];
+ fams=[{name,sp,col,lot:myLot,stage:1,dur:durMax(1),kids:2,walk:0,patrol:0,mood:60,pers:setupSel.pers|0}];
  const used=new Set([sp+':'+col]);const names=shuffle(FAMNAMES.filter(n=>n!==name));
  for(let i=0;i<9;i++){let s,c;do{s=pick(SPECIES).id;c=ri(0,6)}while(used.has(s+':'+c));used.add(s+':'+c);
   const st=ri(1,4);fams.push({name:names[i],sp:s,col:c,lot:lots[i],stage:st,dur:durMax(st),kids:ri(2,Math.min(5,capOf(st))),walk:0,patrol:0,mood:60})}
@@ -293,7 +293,8 @@ function newGame(sp,col,name){
  msg('ようこそ '+name+'家へ！');
 }
 function startWorld(){
- buildProps();makeGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
+ fams.forEach(f=>{if(f.pers===undefined)f.pers=ri(0,PERS.length-1)});
+ buildProps();makeGhosts();ghosts.forEach(g=>g.pers=ri(0,PERS.length-1));cardGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
  const h=famPos(me());P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
  trail=[];for(let i=0;i<60;i++)trail.push({x:P.x,y:P.y});walkPos=[];
  T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60,sq:110,colo:0,grow:20};colo={on:false,aud:0};sparks=[];dogs=(S.dogs||[]).map(hp=>newDog(hp));
@@ -308,33 +309,71 @@ function startWorld(){
 }
 
 // ---------- 保存 ----------
-function save(){if(!S)return;S.dogs=dogs.map(d=>d.hp);try{localStorage.setItem(saveKey(M.id),JSON.stringify({S,fams,markers:markers.map(m=>({x:m.x,y:m.y,n:m.n})),relays:RELAYS.map(r=>r.list.map(e=>({fam:e.fam,own:e.own,left:Math.max(1,e.t-time)})))}))}catch(e){}}
+function savePayload(){S.dogs=dogs.map(d=>d.hp);return{S,fams,markers:markers.map(m=>({x:m.x,y:m.y,n:m.n})),relays:RELAYS.map(r=>r.list.map(e=>({fam:e.fam,own:e.own,left:Math.max(1,e.t-time)})))}}
+function save(){if(!S)return;try{localStorage.setItem(saveKey(M.id),JSON.stringify(savePayload()))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(saveKey(M.id))||'null');if(!d||!d.S||!d.fams)return false;S=d.S;fams=d.fams;markers=d.markers||[];(d.relays||[]).forEach((l,i)=>{if(RELAYS[i])RELAYS[i].list=l.map(e=>({fam:e.fam,own:e.own,t:time+e.left}))});startWorld();return true}catch(e){return false}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();cloudPut(true)}});
 
-// ---------- お隣さん（Firebase）：表札（家の名前・種類・色・段階）だけを共有する ----------
-const NET={projectId:'anymal-2bca7',apiKey:'AIzaSyAcDZhUCUujhAWw92UIqdeKPPLk7MVs7AE',col:'maigo_homes',status:'まだつないでいません',busy:false};
+// ---------- 版の切り替え ----------
+// 'test'＝友人テスト用の大盛り（オンラインでは、家の名前でセーブを預けて、名前を入れると受け取れる）
+// 'release'＝公開用の普通盛り（セーブは端末の中だけ。共有するのは、すれちがいカードだけ）
+const BUILD='test';
+// ---------- 性格（カードに載る。セリフはここにある文だけ） ----------
+const PERS=[
+ {n:'のんびり',pass:['きょうも いいてんきだねえ','ゆっくりしていってね'],cheer:['わあ、にぎやかだねえ'],raid:['こまったなあ…'],help:['てつだうよ〜'],hello:['よろしくねえ']},
+ {n:'げんき',pass:['いっしょに はしろう！','やっほー！'],cheer:['すごい すごい！'],raid:['こらー！ あっちいけ！'],help:['まかせて！'],hello:['よろしく！']},
+ {n:'しっかり',pass:['みはりは まかせて','きをつけて いってらっしゃい'],cheer:['りっぱな ぎょうれつですね'],raid:['おちついて、まもりましょう'],help:['たすけに きました'],hello:['おせわに なります']},
+ {n:'さみしがり',pass:['また きてくれた…','もう いっちゃうの？'],cheer:['いいなあ、にぎやかで'],raid:['たすけて…'],help:['ひとりに しないよ'],hello:['なかよく してね…']},
+ {n:'くいしんぼう',pass:['それ たべもの？','おなか すいたなあ'],cheer:['おやつの じかん？'],raid:['ごはんは わたさないぞ'],help:['おれいは ごはんで'],hello:['おいしいもの ある？']}];
+const persOf=o=>PERS[o&&o.pers>=0&&o.pers<PERS.length?o.pers:0];
+function speak(fm,scene){fm.say=pick(persOf(fm)[scene]);fm.sayT=3.5}
+// ---------- すれちがいカード（Firebase）：家の名前・種類・色・段階・子の数・性格だけ。1日1回 ----------
+const NET={projectId:'anymal-2bca7',apiKey:'AIzaSyAcDZhUCUujhAWw92UIqdeKPPLk7MVs7AE',col:'maigo_homes',saves:'maigo_saves',status:'まだつないでいません',cloud:'まだ預けていません',busy:false};
 const netBase=()=>'https://firestore.googleapis.com/v1/projects/'+NET.projectId+'/databases/(default)/documents';
+const netDoc=(col,id)=>'projects/'+NET.projectId+'/databases/(default)/documents/'+col+'/'+id;
+const netPost=(path,body,keep)=>fetch(netBase()+path+'?key='+encodeURIComponent(NET.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),keepalive:!!keep});
 function netId(){try{let id=localStorage.getItem('nonbiri_maigo_id');if(!id){id=Date.now().toString(36)+Math.random().toString(36).slice(2,12);localStorage.setItem('nonbiri_maigo_id',id)}return id}catch(e){return null}}
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const iv=v=>({integerValue:String(v)});
 async function netPut(){const id=netId(),f=me();if(!id||!f)throw new Error('保存できない端末');
- const res=await fetch(netBase()+':commit?key='+encodeURIComponent(NET.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({writes:[{update:{name:'projects/'+NET.projectId+'/databases/(default)/documents/'+NET.col+'/'+id,fields:{name:{stringValue:f.name},sp:{stringValue:f.sp},col:{integerValue:String(f.col)},stage:{integerValue:String(f.stage)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]})});
+ const res=await netPost(':commit',{writes:[{update:{name:netDoc(NET.col,id),fields:{name:{stringValue:f.name},sp:{stringValue:f.sp},col:iv(f.col),stage:iv(f.stage),kids:iv(clamp(Math.round(f.kids),0,20)),pers:iv(clamp(f.pers|0,0,PERS.length-1))}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]});
  if(!res.ok)throw new Error('登録 http '+res.status)}
-async function netNeighbors(){const res=await fetch(netBase()+':runQuery?key='+encodeURIComponent(NET.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({structuredQuery:{from:[{collectionId:NET.col}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'}],limit:40}})});
- if(!res.ok)throw new Error('読み込み http '+res.status);const mine=netId();
- return (await res.json()).filter(r=>r.document).map(r=>{const f=r.document.fields||{};return{id:r.document.name.split('/').pop(),name:f.name&&f.name.stringValue,sp:f.sp&&f.sp.stringValue,col:+(f.col&&f.col.integerValue),stage:+(f.stage&&f.stage.integerValue)}})
-  .filter(r=>r.id!==mine&&typeof r.name==='string'&&cleanName(r.name)===r.name&&SPM[r.sp]&&Number.isInteger(r.col)&&r.col>=0&&r.col<=6&&Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=10)}
-function applyNeighbors(rows){const byId=new Map(rows.map(r=>[r.id,r]));let n=0;
- for(let i=1;i<fams.length;i++){const fm=fams[i],r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
+const validCard=r=>r&&typeof r.id==='string'&&typeof r.name==='string'&&cleanName(r.name)===r.name&&!!SPM[r.sp]&&Number.isInteger(r.col)&&r.col>=0&&r.col<=6&&Number.isInteger(r.stage)&&r.stage>=1&&r.stage<=10;
+async function netNeighbors(){const res=await netPost(':runQuery',{structuredQuery:{from:[{collectionId:NET.col}],orderBy:[{field:{fieldPath:'at'},direction:'DESCENDING'}],limit:40}});
+ if(!res.ok)throw new Error('読み込み http '+res.status);const mine=netId(),num=(v,d,a,b)=>{v=+(v&&v.integerValue);return Number.isInteger(v)?clamp(v,a,b):d};
+ return (await res.json()).filter(r=>r.document).map(r=>{const f=r.document.fields||{};return{id:r.document.name.split('/').pop(),name:f.name&&f.name.stringValue,sp:f.sp&&f.sp.stringValue,col:+(f.col&&f.col.integerValue),stage:+(f.stage&&f.stage.integerValue),kids:num(f.kids,2,0,20),pers:num(f.pers,0,0,PERS.length-1)}})
+  .filter(r=>r.id!==mine&&validCard(r))}
+function applyNeighbors(rows){const byId=new Map(rows.map(r=>[r.id,r]));let n=0,fresh=0,last='';if(!S.met)S.met=[];
+ for(let i=1;i<fams.length;i++){const fm=fams[i],r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.pers=r.pers|0;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
  const used=new Set(fams.map(f=>f.sp+':'+f.col));
  for(const r of byId.values()){if(used.has(r.sp+':'+r.col))continue;const i=fams.findIndex((f,k)=>k>0&&!f.pid&&!f.taken);if(i<0)break;const fm=fams[i];used.delete(fm.sp+':'+fm.col);
-  fm.name=r.name;fm.sp=r.sp;fm.col=r.col;fm.stage=r.stage;fm.dur=durMax(r.stage);fm.kids=Math.max(1,Math.min(fm.kids,capOf(r.stage)));fm.pid=r.id;used.add(r.sp+':'+r.col);n++}
- return n}
-async function netSync(){if(!M.net||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
- try{await netPut();const n=applyNeighbors(await netNeighbors());NET.status='つながっています。お隣さん '+n+'軒（◆がほかのプレイヤーの家）';if(n)msg('お隣さんが'+n+'軒、引っ越してきている（◆のついた家）')}
+  fm.name=r.name;fm.sp=r.sp;fm.col=r.col;fm.stage=r.stage;fm.dur=durMax(r.stage);fm.kids=Math.max(1,Math.min(r.kids||fm.kids,capOf(r.stage)));fm.pers=r.pers|0;fm.pid=r.id;used.add(r.sp+':'+r.col);n++;
+  if(!S.met.includes(r.id)){S.met.push(r.id);if(S.met.length>200)S.met.shift();S.food++;fresh++;last=fm.name;speak(fm,'hello')}}
+ if(fresh)msg(last+'家'+(fresh>1?'など'+fresh+'軒':'')+'が引っ越してきた。手土産に食料'+fresh);
+ cardGhosts();return n}
+// うろつくゴーストを、受け取ったカードの人にする（足りない分は今までどおり作り物）
+function cardGhosts(){const ps=fams.filter((f,i)=>i>0&&f.pid&&!f.taken);ghosts.forEach((gh,k)=>{const f=ps[k];if(f){gh.name=f.name+'家';gh.sp=f.sp;gh.col=f.col;gh.kids=clamp(f.kids-1,0,4);gh.pers=f.pers|0;gh.card=true}})}
+async function netSync(force){if(!M.net||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
+ try{let c=null;try{c=JSON.parse(localStorage.getItem('nonbiri_maigo_net')||'null')}catch(e){}
+  if(!force&&c&&c.day===today()&&Array.isArray(c.cards)){const n=applyNeighbors(c.cards.filter(validCard));NET.status='きょうのカードは受け取り済み。お隣さん '+n+'軒（◆がほかのプレイヤーの家）'}
+  else{await netPut();const rows=await netNeighbors();try{localStorage.setItem('nonbiri_maigo_net',JSON.stringify({day:today(),cards:rows}))}catch(e){}
+   const n=applyNeighbors(rows);NET.status='つながっています。カード '+rows.length+'枚、お隣さん '+n+'軒（◆がほかのプレイヤーの家）'}}
  catch(e){NET.status='つながっていません（'+String(e.message||e).slice(0,60)+'）'}
- NET.busy=false;const el=document.getElementById('netNote');if(el)el.textContent='お隣さん：'+NET.status}
+ NET.busy=false;netNote()}
+function netNote(){const el=document.getElementById('netNote');if(el)el.textContent=M.net?'お隣さん：'+NET.status+(BUILD==='test'?'　／　セーブ：'+NET.cloud:''):'オフライン（通信なし）'}
+// ---------- テスト用：セーブを家の名前で預ける・受け取る（BUILD==='test' のときだけ） ----------
+const saveDocId=name=>'n_'+[...name].map(c=>c.codePointAt(0).toString(16)).join('-');
+async function cloudPut(keep){if(BUILD!=='test'||!M.net||!S||!me())return;
+ try{const d=savePayload();d.id=netId();const res=await netPost(':commit',{writes:[{update:{name:netDoc(NET.saves,saveDocId(me().name)),fields:{data:{stringValue:JSON.stringify(d)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]},keep);
+  if(!res.ok)throw new Error('http '+res.status);const t=new Date();NET.cloud='「'+me().name+'」で預けました（'+t.getHours()+':'+String(t.getMinutes()).padStart(2,'0')+'）'}
+ catch(e){NET.cloud='預けられませんでした（'+String(e.message||e).slice(0,40)+'）'}
+ netNote()}
+async function cloudGet(name){const res=await fetch(netBase()+'/'+NET.saves+'/'+encodeURIComponent(saveDocId(name))+'?key='+encodeURIComponent(NET.apiKey));
+ if(res.status===404)return'「'+name+'」のセーブは見つかりませんでした';if(!res.ok)return'受け取れませんでした（http '+res.status+'）';
+ let d=null;try{d=JSON.parse((((await res.json()).fields||{}).data||{}).stringValue||'null')}catch(e){}
+ if(!d||!d.S||!Array.isArray(d.fams))return'セーブの中身が読めませんでした';
+ try{if(typeof d.id==='string'&&d.id.length<=40)localStorage.setItem('nonbiri_maigo_id',d.id);localStorage.setItem(saveKey(),JSON.stringify(d))}catch(e){return'この端末には保存できませんでした'}
+ return''}
 // ---------- 生成 ----------
 function spawnItem(x,y,k){items.push({x:x+rnd(-.8,.8),y:y+rnd(-.8,.8),k,t:0})}
 function dropChance(){return (.35+chian*.005)*.1}
@@ -532,7 +571,7 @@ function cutLine(e,rad){const car=lost.filter(l=>l.state==='follow');const k=car
 function openOv(id){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));document.getElementById(id).classList.add('on');overlay=id;joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};knob.style.transform=''}
 function closeOv(){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));overlay=null;save()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeOv));
-function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE ・ '+M.n;document.getElementById('netNote').textContent=M.net?'お隣さん：'+NET.status:'オフライン（通信なし）';document.getElementById('bNet').style.display=M.net?'':'none';openOv('ovPause');requestAnimationFrame(drawMini)}
+function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE ・ '+M.n;netNote();document.getElementById('bNet').style.display=M.net?'':'none';openOv('ovPause');requestAnimationFrame(drawMini)}
 document.getElementById('btnMenu').addEventListener('click',openPause);
 document.getElementById('tDis').addEventListener('pointerdown',e=>{e.preventDefault();disband()});
 document.getElementById('bHelp').addEventListener('click',()=>openOv('ovHelp'));
@@ -540,29 +579,33 @@ document.getElementById('bZukan').addEventListener('click',()=>openZukan());
 document.getElementById('bView').addEventListener('click',e=>{cam.view=cam.view==='3d'?'2d':'3d';e.target.textContent=cam.view==='3d'?'視点：3D':'視点：真上'});
 document.getElementById('bZi').addEventListener('click',()=>zoom(1/1.2));document.getElementById('bZo').addEventListener('click',()=>zoom(1.2));
 document.getElementById('bTitle').addEventListener('click',()=>{save();showTitle()});
-document.getElementById('bNet').addEventListener('click',()=>{document.getElementById('netNote').textContent='お隣さん：つないでいます…';netSync()});
+document.getElementById('bNet').addEventListener('click',()=>{document.getElementById('netNote').textContent='お隣さん：つないでいます…';netSync(true);cloudPut()});
 document.getElementById('vitals').addEventListener('click',e=>{const v=e.currentTarget,on=v.getAttribute('aria-expanded')!=='true';v.setAttribute('aria-expanded',on);document.getElementById('vtMore').hidden=!on;hud()});
 function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){return false}}
 function showTitle(){S=null;P=null;labEnd();miniS.style.display='none';document.getElementById('tDis').style.display='none';
  const c=document.getElementById('setupCard');
- c.innerHTML='<p class="eyebrow">PROTOTYPE ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>遊び方を選んでください。遊びの中身と進み具合は、どちらも同じです。</p><div class="modes">'+
-  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+'</em><span>'+m.desc+'</span></button>').join('')+'</div>';
+ c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>遊び方を選んでください。遊びの中身と進み具合は、どちらも同じです。</p><div class="modes">'+
+  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+'</em><span>'+m.desc+'</span></button>').join('')+'</div>'+
+  (BUILD==='test'?'<h3>テスト用：名前でセーブを受け取る</h3><div class="row"><input id="rName" type="text" maxlength="6" autocomplete="off" placeholder="家の名前" style="flex:1;width:auto"><button class="btn sub" id="bRecv">受け取る</button></div><p class="note" id="rNote">オンラインで遊ぶと、5分おきと画面を閉じたときに、家の名前でセーブを預けます。別の端末でその名前を入れると、続きから遊べます（この端末の記録は置き換わります）。同じ名前の人がいると上書きされます。</p>':'');
+ const br=c.querySelector('#bRecv');if(br)br.onclick=async()=>{const note=c.querySelector('#rNote'),nm=cleanName(c.querySelector('#rName').value);if(!nm){note.textContent='家の名前を1〜6文字で入れてください';return}note.textContent='受け取っています…';let err;try{err=await cloudGet(nm)}catch(e){err='つながりませんでした（'+String(e.message||e).slice(0,40)+'）'}if(err){note.textContent=err;return}M=MODES.online;if(load()){closeOv();msg('「'+nm+'」のセーブを受け取りました');netSync()}else note.textContent='セーブを開けませんでした'};
  c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=MODES[b.dataset.m];showSetup(hasSaveFor(M.id))});
  openOv('ovSetup')}
 function swatch(sp,c){return '<span class="sw" style="background:'+vCss(sp,c)+'"></span>'}
-let setupSel={sp:'inu',col:0,name:FAMNAMES[0]};
+let setupSel={sp:'inu',col:0,name:FAMNAMES[0],pers:0};
 function showSetup(hasSave,ask){
  const c=document.getElementById('setupCard');
  c.innerHTML='<p class="eyebrow">'+M.n+' ・ '+M.sub+'</p><h2>'+(hasSave?'つづきから遊べます':'家族をつくる')+'</h2>'+
  (hasSave?'<div class="row"><button class="btn" id="bCont">つづきから</button></div><p class="note">下で選び直して「はじめから」にすると、このモードの記録は消えます。</p>':'')+
  '<h3>どうぶつ</h3><div class="grid">'+SPECIES.map(s=>'<button class="opt'+(s.id===setupSel.sp?' on':'')+'" data-sp="'+s.id+'">'+s.n+'</button>').join('')+'</div>'+
  '<h3>いろ</h3><div class="grid">'+[0,1,2,3,4,5,6].map(i=>'<button class="opt'+(i===setupSel.col?' on':'')+'" data-col="'+i+'">'+swatch(setupSel.sp,i)+esc(vName(setupSel.sp,i))+'</button>').join('')+'</div>'+
+ '<h3>性格</h3><div class="grid">'+PERS.map((p,i)=>'<button class="opt'+(i===setupSel.pers?' on':'')+'" data-pers="'+i+'">'+p.n+'</button>').join('')+'</div><p class="note">ほかの人の村で、あなたの家族がこの性格で話します。</p>'+
  '<h3>家の名前（6文字まで）</h3><input id="sName" type="text" maxlength="6" autocomplete="off" value="'+esc(setupSel.name)+'">'+
  '<p class="note">「〇〇家」の〇〇になります。オンラインでは、ほかの人にも見えます。</p>'+
  (ask?'<p>このモードの記録を消して、はじめからにしますか？</p><div class="row"><button class="btn warn" id="bStart">消してはじめる</button><button class="btn sub" id="bNo">やめる</button></div>':
  '<div class="row"><button class="btn'+(hasSave?' sub':'')+'" id="bStart">'+(hasSave?'はじめから':'はじめる')+'</button><button class="btn sub" id="bBack">モード選択へ</button></div>');
  c.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{setupSel.sp=b.dataset.sp;showSetup(hasSave)});
  c.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{setupSel.col=+b.dataset.col;showSetup(hasSave)});
+ c.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>{setupSel.pers=+b.dataset.pers;showSetup(hasSave)});
  c.querySelector('#sName').oninput=e=>{setupSel.name=e.target.value};
  c.querySelector('#bStart').onclick=()=>{const nm=cleanName(setupSel.name);if(!nm){msg('家の名前を1〜6文字で入れてください（記号やURLは使えません）',1);return}setupSel.name=nm;if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,nm);closeOv();introHint();netSync()};
  const bn=c.querySelector('#bNo');if(bn)bn.onclick=()=>showSetup(hasSave);
@@ -583,7 +626,7 @@ function openHome(){
  '<p class="note">散歩すると機嫌（今 '+Math.round(f.mood)+'）が上がり、はぐれにくくなります。パトロールの子は家のまわりで敵に噛みつきます。</p><button class="btn" data-close2>とじる</button>';
  const on=(id,fn)=>{const b=c.querySelector('#'+CSS.escape(id));if(b)b.onclick=()=>{fn();openHome()}};
  on('hKid',()=>{S.food-=3;f.kids++;msg('子が生まれた！')});
- on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！');if(M.net)netPut().catch(()=>{})});
+ on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！')});
  on('hFix',()=>{S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+5)});
  on('hW-',()=>{f.walk=Math.max(0,f.walk-1)});on('hW+',()=>{f.walk++});
  on('hP-',()=>{f.patrol=Math.max(0,f.patrol-1)});on('hP+',()=>{f.patrol++});
@@ -667,8 +710,9 @@ function update(dt){
    if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(15,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}
   // 行列の歓迎（見た目が主。たまに差し入れ）
   if(M.pals&&P.alive){const len=walkPos.length+lost.filter(l=>l.state==='follow').length+mobs.filter(m=>m.state==='follow').length;
-   fams.forEach((fm,i)=>{if(fm.cheerT>0)fm.cheerT-=dt;if(fm.cheerCd>0)fm.cheerCd-=dt;
-    if(i>0&&len>=5&&!dogs.length&&!fm.taken&&!(fm.cheerCd>0)&&dist(P,famPos(fm))<12&&!enemies.some(e=>dist(e,P)<20)){fm.cheerT=3.5;fm.cheerCd=120;const gift=Math.random()<.25;if(gift)S.food++;fm.cheerMsg=gift?'差し入れどうぞ！':pick(['わーい！','行列だ！','すごいね！']);if(gift)msg(fm.name+'家から差し入れをもらった（食料1）')}})}}
+   fams.forEach((fm,i)=>{if(fm.cheerT>0)fm.cheerT-=dt;if(fm.cheerCd>0)fm.cheerCd-=dt;if(fm.sayT>0)fm.sayT-=dt;if(fm.passCd>0)fm.passCd-=dt;
+    if(i>0&&!fm.taken&&!(fm.passCd>0)&&!(fm.cheerT>0)&&!(fm.sayT>0)&&dist(P,famPos(fm))<9&&!enemies.some(e=>dist(e,P)<20)){fm.passCd=70;speak(fm,'pass')}
+    if(i>0&&len>=5&&!dogs.length&&!fm.taken&&!(fm.cheerCd>0)&&dist(P,famPos(fm))<12&&!enemies.some(e=>dist(e,P)<20)){fm.cheerT=3.5;fm.cheerCd=120;const gift=Math.random()<.25;if(gift)S.food++;fm.cheerMsg=gift?'差し入れどうぞ！':pick(persOf(fm).cheer);if(gift)msg(fm.name+'家から差し入れをもらった（食料1）')}})}}
  // 届ける
  if(P.alive){for(const l of carried){const fm=fams[l.fam];if(!lost.includes(l))continue;
    if(M.pals&&!l.own)continue;
@@ -691,7 +735,7 @@ function update(dt){
  for(const gh of ghosts){gh.cd-=dt;gh.emote-=dt;
   const ne=enemies.find(e=>!e.amb&&e.mode!=='leave'&&dist(e,gh)<14);
   if(gh.mode==='help'){if(!gh.helpE||!enemies.includes(gh.helpE)||gh.helpE.chase!==gh){gh.mode='walk';gh.wp=null}else{const e=gh.helpE;const a=Math.atan2(gh.y-e.y,gh.x-e.x);gh.x=clamp(gh.x+Math.cos(a)*9.5*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*9.5*dt,2,MAP-2);gh.ang=a}}
-  else if(ne&&gh.cd<=0&&(ne.mode==='go'||ne.mode==='raid')){gh.mode='help';gh.helpE=ne;gh.cd=35;ne.mode='chase';ne.chase=gh;ne.taunt=6;gh.emote=2;msg('ゴーストの'+gh.name+'さんが助太刀！ '+ne.d.n+'を引きつけている')}
+  else if(ne&&gh.cd<=0&&(ne.mode==='go'||ne.mode==='raid')){gh.mode='help';gh.helpE=ne;gh.cd=35;ne.mode='chase';ne.chase=gh;ne.taunt=6;gh.emote=2;msg(gh.name+(gh.card?'':'さん')+'が助太刀「'+pick(persOf(gh).help)+'」 '+ne.d.n+'を引きつけている')}
   else if(ne){const a=Math.atan2(gh.y-ne.y,gh.x-ne.x);gh.x=clamp(gh.x+Math.cos(a)*8*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*8*dt,2,MAP-2);gh.ang=a}
   else{if(!gh.wp){const opts=[...LOTS,...RELAYS,STORE];gh.wp=pick(opts)}if(gh.pause>0){gh.pause-=dt}else{const d=moveTo(gh,gh.wp.x+2,gh.wp.y+2,6,dt);if(d<1){gh.wp=null;gh.pause=rnd(2,5);if(Math.random()<.5)gh.emote=1.5}}}
   pushOut(gh,.8);
@@ -740,7 +784,8 @@ function update(dt){
    else{if(d<=A.range)crouch();else moveTo(e,t.x,t.y,d>A.range*1.8?A.run:A.stalk,dt)}
    if(!e.amb&&!e.d.boss&&!e.stay&&t===P&&(e.x<6||e.y<6||e.x>MAP-6||e.y>MAP-6)){toEdge();S.bonus=Math.min(30,S.bonus+2);msg('誘導成功！ '+e.d.n+'は帰っていった')}}
   else if(e.mode==='go'){const tp=tgtPos(e.tgt);if(moveTo(e,tp.x,tp.y,A.run*.55,dt)<4){e.mode='raid';e.raidT=0;e.tick=1.2;siege(e,1)}if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}}
-  else if(e.mode==='raid'){e.raidT+=dt;e.tick-=dt;if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}
+  else if(e.mode==='raid'){e.raidT+=dt;e.tick-=dt;if(e.tgt&&e.tgt.kind==='house'&&e.tgt.fi>0&&fams[e.tgt.fi]){const fr=fams[e.tgt.fi];if(!fr.taken&&!(fr.sayT>0)&&!(fr.raidCd>time)){fr.raidCd=time+12;speak(fr,'raid')}}
+   if(P.alive&&dist(e,P)<4){e.mode='chase';e.chase=P;e.chaseT=6}
    if(e.tick<=0){e.tick=1.5;
     if(e.tgt.kind==='store'){S.stock=Math.max(0,S.stock-2);if(S.stock<=0){toEdge();msg('貯蔵庫の食料を食べられてしまった…')}}
     else if(fams[e.tgt.fi].taken){toEdge()}
@@ -805,6 +850,7 @@ function update(dt){
  if(amb.length>want){const e=amb.find(x=>x.mode==='roam');if(e)e.mode='leave'}
  zkTick-=dt;if(zkTick<=0){zkTick=.5;updateZukan()}
  T.save-=dt;if(T.save<=0){T.save=5;save()}
+ if(BUILD==='test'&&M.net){T.cloud=(T.cloud===undefined?20:T.cloud)-dt;if(T.cloud<=0){T.cloud=300;cloudPut()}}
  const boss=enemies.find(e=>e.d.boss);const bb=document.getElementById('bossCmp');if(boss){if(bb.style.display!=='flex'){bb.style.display='flex';layout()}document.getElementById('bossHp').style.width=(boss.hp/boss.d.hp*100)+'%'}else bb.style.display='none';
 }
 
@@ -1084,7 +1130,8 @@ function draw(dt){
   const p=famPos(f),look=lookFor(f.sp,f.col),home=f.taken?0:Math.min(8,f.kids-f.walk-f.patrol);
   if(f.taken){const n=Math.min(3,f.kids-f.walk),ti=fams.filter((x,j)=>x.taken&&j<i).length;for(let k2=0;k2<n;k2++)placeA(av('ev'+i+'_'+k2,look,.55),STORE.x-5+ti*1.6,STORE.y+3.2+k2*1.1,Math.PI/2)}
   const hr=f.stage>=10?6:f.stage>=8?5.2:f.stage>=7?4:f.stage>=5?3.2:2.7;for(let k2=0;k2<home;k2++){const a=k2/Math.max(1,home)*Math.PI*2+time*.15;const ch=f.cheerT>0;placeA(av('h'+i+'_'+k2,look,.62),p.x+Math.cos(a)*hr,p.y+Math.sin(a)*hr*.85,ch&&P?Math.atan2(P.y-p.y,P.x-p.x):a+Math.PI/2,ch?{y:Math.abs(Math.sin(time*9+k2*1.3))*.7,mv:true}:undefined)}
-  if(f.cheerT>0)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,f.cheerMsg||'わーい！','#f6c445','#2f2a22');
+  if(f.cheerT>0)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,'「'+(f.cheerMsg||'わーい！')+'」','#f6c445','#2f2a22');
+  else if(f.sayT>0&&!f.taken)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,'「'+f.say+'」','#f6c445','#2f2a22');
   for(let k2=0;k2<(f.taken?0:f.patrol);k2++){const a=time*.6+k2*Math.PI*2/f.patrol;placeA(av('pt'+i+'_'+k2,look,.72),p.x+Math.cos(a)*5.5,p.y+Math.sin(a)*4.8,a+Math.PI/2)}
   const carrying=lost.some(l=>l.state==='follow'&&l.fam===i);
   lab(p.x,p.y,f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6,(i===0?'★':f.pid?'◆':'')+f.name+'家　'+(f.taken?'乗っ取られた':vName(f.sp,f.col)+'・'+f.kids+'匹'),f.taken?'#d9534f':i===0?'#a9c94b':'#2f2a22','#2f2a22',!f.taken&&f.dur<durMax(f.stage)?f.dur/durMax(f.stage):null,'#e8913a')});
@@ -1125,7 +1172,7 @@ function draw(dt){
  // ゴースト
  for(const gh of ghosts){const look=lookFor(gh.sp,gh.col);placeA(av('g'+idOf(gh),look,1,true),gh.x,gh.y,gh.ang);
   for(let k2=0;k2<gh.kids;k2++){const t=(gh.kp&&gh.kp[k2])||gh;placeA(av('gk'+idOf(gh)+'_'+k2,look,.6,true),t.x,t.y,t.ang||gh.ang)}
-  lab(gh.x,gh.y,2.4,(gh.mode==='help'?'助太刀！ ':gh.emote>0?'♪ ':'')+gh.name+'（ゴースト）','#3f7fc4','#fff')}
+  lab(gh.x,gh.y,2.4,(gh.mode==='help'?'助太刀！ ':gh.emote>0?'♪ ':'')+gh.name+(gh.card?'（おでかけ中）':'（ゴースト）'),'#3f7fc4','#fff')}
  // 敵
  for(const e of enemies){const A=AT[e.type],v=av('e'+idOf(e),ENLOOK[e.type],e.d.boss?2:e.type==='big'?2:e.lead?1.45:1);
   const o=e.as==='crouch'?{y:-.24,rx:.12}:e.as==='charge'?{rx:-.16,mv:true}:e.as==='recover'?{rz:Math.sin(time*9)*.12,y:-.08}:{};o.flash=e.flash>0;placeA(v,e.x,e.y,e.ang,o);

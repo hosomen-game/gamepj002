@@ -22,20 +22,36 @@ service cloud.firestore {
       allow create: if isBoard() && valid(request.resource.data);
       allow update, delete: if false;
     }
-    // ---- のんびり迷子 お隣さんの表札：誰でも読める・登録と更新ができる・削除はできない ----
+    // ---- のんびり迷子 すれちがいカード：誰でも読める・登録と更新ができる・削除はできない ----
     // 名前は6文字まで（表示するときにゲーム側で無害化する）
     match /maigo_homes/{home} {
       function validHome(d) {
-        return d.keys().hasOnly(['name', 'sp', 'col', 'stage', 'at'])
-          && d.keys().hasAll(['name', 'sp', 'col', 'stage', 'at'])
+        return d.keys().hasOnly(['name', 'sp', 'col', 'stage', 'kids', 'pers', 'at'])
+          && d.keys().hasAll(['name', 'sp', 'col', 'stage', 'kids', 'pers', 'at'])
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 6
           && d.sp in ['inu','usagi','tanuki','hitsuji','kapi','shika','kitsune','risu']
           && d.col is int && d.col >= 0 && d.col <= 6
           && d.stage is int && d.stage >= 1 && d.stage <= 10
+          && d.kids is int && d.kids >= 0 && d.kids <= 20
+          && d.pers is int && d.pers >= 0 && d.pers <= 4
           && d.at == request.time;
       }
       allow read: if true;
       allow create, update: if home.size() <= 40 && validHome(request.resource.data);
+      allow delete: if false;
+    }
+    // ---- のんびり迷子 テスト用のセーブ預かり：家の名前を知っていれば読める・書ける。一覧と削除はできない ----
+    // 友人テスト用。公開するときは、この部分を消す
+    match /maigo_saves/{save} {
+      function validSave(d) {
+        return d.keys().hasOnly(['data', 'at'])
+          && d.keys().hasAll(['data', 'at'])
+          && d.data is string && d.data.size() <= 200000
+          && d.at == request.time;
+      }
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if save.size() <= 80 && validSave(request.resource.data);
       allow delete: if false;
     }
   }
