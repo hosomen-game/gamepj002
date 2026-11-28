@@ -29,7 +29,7 @@ button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .lab{position:absolute;left:0;top:0;display:none;font:500 12px var(--body);padding:1px 8px;border-radius:999px;white-space:nowrap;min-width:30px;text-align:center;line-height:1.45;background:rgba(17,21,15,.72);border:1px solid var(--line)}
 .lab i{display:block;height:4px;border-radius:2px;margin:1px 0 2px}
-.lab.bare{background:none;border:0;padding:0}
+.lab.bare{background:none;border:0;padding:0;font-weight:700;text-shadow:0 1px 2px #000,0 0 3px #000}
 .lab.bare i{width:46px;height:6px;border:1px solid rgba(0,0,0,.6);background-clip:content-box}
 /* 上のステータス（Anymalの #vitals） */
 #vitals{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 12px);width:min(460px,calc(100% - 32px));display:grid;grid-template-columns:1fr auto;gap:4px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px 4px;text-align:left;backdrop-filter:blur(6px)}
@@ -255,7 +255,9 @@ let P=null,trail=[],time=0,chian=0,overlay=null,shake=0,respawnT=0,zkTick=0;
 let T={};
 const key={};let joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};
 
-const famPos=f=>LOTS[f.lot];
+const CARRY={x:0,y:0};// 家を運んでいる間の位置（自分の後ろ）
+const famPos=f=>f.carry?CARRY:LOTS[f.lot];
+const houseR=st=>st>=10?6:st>=8?5.2:st>=7?4:st>=5?3.2:2.7,yardR=st=>Math.min(houseR(st)*3,10);
 const me=()=>fams[0];
 
 // ---------- メッセージ ----------
@@ -281,21 +283,30 @@ function makeGhosts(){
  for(let i=0;i<3;i++){const sp=pick(SPECIES).id,col=ri(0,6);const l=pick(LOTS);
   ghosts.push({name:names[i],sp,col,x:l.x+rnd(-5,5),y:l.y+rnd(-5,5),kids:ri(1,4),wp:null,pause:rnd(1,4),mode:'walk',trail:[],cd:rnd(5,20),ang:0,emote:0})}}
 function newGame(sp,col,name){
- const lots=shuffle([...Array(20).keys()]);
- const myLot=lots.splice(lots.findIndex(i=>i>=8),1)[0];
- fams=[{name,sp,col,lot:myLot,stage:1,dur:durMax(1),kids:2,walk:0,patrol:0,mood:60,pers:setupSel.pers|0}];
- const used=new Set([sp+':'+col]);const names=shuffle(FAMNAMES.filter(n=>n!==name));
+ fams=[{name,sp,col,lot:-1,carry:true,stage:1,dur:durMax(1),kids:2,walk:0,patrol:0,mood:60,pers:setupSel.pers|0}];
+ const used=new Set([sp+':'+col]);const names=shuffle(FAMNAMES.filter(n=>n!==name)),pend=[];
  for(let i=0;i<9;i++){let s,c;do{s=pick(SPECIES).id;c=ri(0,6)}while(used.has(s+':'+c));used.add(s+':'+c);
-  const st=ri(1,4);fams.push({name:names[i],sp:s,col:c,lot:lots[i],stage:st,dur:durMax(st),kids:ri(2,Math.min(5,capOf(st))),walk:0,patrol:0,mood:60})}
- S={v:1,food:3,mat:2,stock:0,bonus:0,zukan:[],ownLost:0};
+  const st=ri(1,4);pend.push({name:names[i],sp:s,col:c,lot:-1,stage:st,dur:durMax(st),kids:ri(2,Math.min(5,capOf(st))),walk:0,patrol:0,mood:60})}
+ S={v:2,food:3,mat:2,stock:0,bonus:0,zukan:[],ownLost:0,pending:pend,settled:false,wolves:false,arrT:35};
  markers=[];RELAYS.forEach(r=>r.list=[]);
  startWorld();save();
- msg('ようこそ '+name+'家へ！');
 }
+// 家を建てる・たたむ（引っ越し）
+function placeHome(li){const f=me();f.lot=li;f.carry=false;f.dur=durMax(f.stage);
+ if(!S.settled){S.settled=true;S.arrT=35;msg('ここが '+f.name+'家！ 子どもたちが庭に出てきた。そのうち、ほかの家族も引っ越してくる')}else msg('引っ越し完了。'+f.name+'家を建て直した');
+ save()}
+function canPack(){const f=me(),h=famPos(f);if(f.taken)return'乗っ取られている間は引っ越せない';if(enemies.some(e=>e.mode!=='leave'&&(dist(e,h)<28||(e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===0))))return'近くに敵がいる間は、家をたためない';return''}
+function packHome(){const f=me(),why=canPack();if(why){msg(why,1);return}const h=famPos(f);CARRY.x=h.x;CARRY.y=h.y;f.patrol=0;f.lot=-1;f.carry=true;closeOv();msg('家をたたんだ。空き地の上で緑のボタンを押すと建てられる')}
+// ほかの家族が、空き地に1軒ずつ住み始める
+function arrive(){const el=emptyLots();if(!el.length||!S.pending.length)return;const fm=S.pending.shift();fm.lot=pick(el);fams.push(fm);speak(fm,'hello');
+ let gift='';if(fm.pid&&!S.met.includes(fm.pid)){S.met.push(fm.pid);S.food++;gift='。手土産に食料1'}
+ msg((fm.pid?'◆':'')+fm.name+'家が引っ越してきた'+gift);cardGhosts();
+ if(!S.wolves&&fams.length>=4){S.wolves=true;T.sq=12;T.raid=T.raidMax=90;T.parade=150;warn('森が さわがしい… オオカミが うろつきはじめた','オオカミ')}}
 function startWorld(){
  fams.forEach(f=>{if(f.pers===undefined)f.pers=ri(0,PERS.length-1)});
  buildProps();makeGhosts();ghosts.forEach(g=>g.pers=ri(0,PERS.length-1));cardGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
- const h=famPos(me());P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
+ if(!S.pending)S.pending=[];if(S.wolves===undefined)S.wolves=true;if(S.settled===undefined)S.settled=true;
+ const h=me().carry?{x:C,y:C+8}:famPos(me());CARRY.x=h.x;CARRY.y=h.y+1;P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
  trail=[];for(let i=0;i<60;i++)trail.push({x:P.x,y:P.y});walkPos=[];
  T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60,sq:110,colo:0,grow:20};colo={on:false,aud:0};sparks=[];dogs=(S.dogs||[]).map(hp=>newDog(hp));
  if(!S.dens)S.dens=[];if(!S.forts)S.forts=[];if(!S.rTaken)S.rTaken=[0,0,0,0];RELAYS.forEach((r,i)=>r.taken=!!S.rTaken[i]);
@@ -344,15 +355,16 @@ async function netNeighbors(){const res=await netPost(':runQuery',{structuredQue
  return (await res.json()).filter(r=>r.document).map(r=>{const f=r.document.fields||{};return{id:r.document.name.split('/').pop(),name:f.name&&f.name.stringValue,sp:f.sp&&f.sp.stringValue,col:+(f.col&&f.col.integerValue),stage:+(f.stage&&f.stage.integerValue),kids:num(f.kids,2,0,20),pers:num(f.pers,0,0,PERS.length-1)}})
   .filter(r=>r.id!==mine&&validCard(r))}
 function applyNeighbors(rows){const byId=new Map(rows.map(r=>[r.id,r]));let n=0,fresh=0,last='';if(!S.met)S.met=[];
- for(let i=1;i<fams.length;i++){const fm=fams[i],r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.pers=r.pers|0;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
- const used=new Set(fams.map(f=>f.sp+':'+f.col));
- for(const r of byId.values()){if(used.has(r.sp+':'+r.col))continue;const i=fams.findIndex((f,k)=>k>0&&!f.pid&&!f.taken);if(i<0)break;const fm=fams[i];used.delete(fm.sp+':'+fm.col);
+ const all=[...fams.slice(1),...(S.pending||[])];
+ for(const fm of all){const r=fm.pid&&byId.get(fm.pid);if(r){fm.name=r.name;fm.stage=r.stage;fm.pers=r.pers|0;fm.dur=Math.min(fm.dur,durMax(fm.stage));byId.delete(fm.pid);n++}}
+ const used=new Set([me(),...all].map(f=>f.sp+':'+f.col));
+ for(const r of byId.values()){if(used.has(r.sp+':'+r.col))continue;const fm=all.find(f=>!f.pid&&!f.taken);if(!fm)break;used.delete(fm.sp+':'+fm.col);
   fm.name=r.name;fm.sp=r.sp;fm.col=r.col;fm.stage=r.stage;fm.dur=durMax(r.stage);fm.kids=Math.max(1,Math.min(r.kids||fm.kids,capOf(r.stage)));fm.pers=r.pers|0;fm.pid=r.id;used.add(r.sp+':'+r.col);n++;
-  if(!S.met.includes(r.id)){S.met.push(r.id);if(S.met.length>200)S.met.shift();S.food++;fresh++;last=fm.name;speak(fm,'hello')}}
+  if(fams.includes(fm)&&!S.met.includes(r.id)){S.met.push(r.id);if(S.met.length>200)S.met.shift();S.food++;fresh++;last=fm.name;speak(fm,'hello')}}
  if(fresh)msg(last+'家'+(fresh>1?'など'+fresh+'軒':'')+'が引っ越してきた。手土産に食料'+fresh);
  cardGhosts();return n}
 // うろつくゴーストを、受け取ったカードの人にする（足りない分は今までどおり作り物）
-function cardGhosts(){const ps=fams.filter((f,i)=>i>0&&f.pid&&!f.taken);ghosts.forEach((gh,k)=>{const f=ps[k];if(f){gh.name=f.name+'家';gh.sp=f.sp;gh.col=f.col;gh.kids=clamp(f.kids-1,0,4);gh.pers=f.pers|0;gh.card=true}})}
+function cardGhosts(){const ps=fams.filter((f,i)=>i>0&&f.pid&&!f.taken);ghosts.forEach((gh,k)=>{const f=ps[k];if(f){gh.name=f.name+'家';gh.sp=f.sp;gh.col=f.col;gh.kids=clamp(f.kids-1,0,4);gh.power=f.kids;gh.pers=f.pers|0;gh.card=true}})}
 async function netSync(force){if(!M.net||NET.busy||!S)return;NET.busy=true;NET.status='つないでいます…';
  try{let c=null;try{c=JSON.parse(localStorage.getItem('nonbiri_maigo_net')||'null')}catch(e){}
   if(!force&&c&&c.day===today()&&Array.isArray(c.cards)){const n=applyNeighbors(c.cards.filter(validCard));NET.status='きょうのカードは受け取り済み。お隣さん '+n+'軒（◆がほかのプレイヤーの家）'}
@@ -384,7 +396,7 @@ function spawnLost(fi,own,x,y){
 function spawnNpcLost(){const c=fams.map((f,i)=>i).filter(i=>i>0&&fams[i].kids>1&&!fams[i].taken);if(!c.length)return;const i=pick(c);fams[i].kids--;spawnLost(i,false)}
 function edgePoint(){const s=ri(0,3),t=rnd(10,MAP-10);return s===0?{x:t,y:-2}:s===1?{x:MAP+2,y:t}:s===2?{x:t,y:MAP+2}:{x:-2,y:t}}
 function spawnEnemy(type,mode,tgt,pt){const d=EN[type];pt=pt||edgePoint();const e={type,d,x:pt.x,y:pt.y,hp:d.hp,mode,tgt,chase:null,chaseT:0,atkCd:1,wind:0,dash:0,wdx:0,wdy:0,hit:0,raidT:0,tick:1.5,flash:0,taunt:0,amb:mode==='roam',ang:0,wa:rnd(0,6.3),wt:0};enemies.push(e);return e}
-function raidTarget(){if(S.stock>0&&Math.random()<Math.min(.6,S.stock/40))return{kind:'store'};const ok=fams.map((f,i)=>i).filter(i=>!fams[i].taken);if(!ok.length)return{kind:'store'};return{kind:'house',fi:ok.includes(0)&&Math.random()<.4?0:pick(ok)}}
+function raidTarget(){if(S.stock>0&&Math.random()<Math.min(.6,S.stock/40))return{kind:'store'};const ok=fams.map((f,i)=>i).filter(i=>!fams[i].taken&&!fams[i].carry);if(!ok.length)return{kind:'store'};return{kind:'house',fi:ok.includes(0)&&Math.random()<.4?0:pick(ok)}}
 function tgtPos(t){return t.kind==='store'?STORE:famPos(fams[t.fi])}
 function tgtName(t){return t.kind==='store'?'貯蔵庫':(t.fi===0?'うちの家':fams[t.fi].name+'家')}
 function startRaid(){
@@ -500,7 +512,7 @@ function turfStep(dt){
  fams.forEach((fm,i)=>{if(fm.sg&&!enemies.some(e=>e.tgt&&e.tgt.kind==='house'&&e.tgt.fi===i&&e.mode!=='leave'))fm.sg=0});
  fams.forEach((fm,i)=>{if(fm.taken&&!enemies.some(e=>e.guardFam===i&&e.mode!=='leave')){fm.taken=false;fm.dur=durMax(fm.stage);S.bonus=Math.min(30,S.bonus+4);if(i===0)msg('うちの家を取り返した！ 家族が戻ってきた');else{S.food+=2;msg(fm.name+'家を取り返した！ お礼に食料2')}}});
  for(let i=S.dens.length-1;i>=0;i--){const d=S.dens[i];if(!enemies.some(e=>e.par===d.par&&e.mode!=='leave'&&e.hp>0)){S.dens.splice(i,1);S.bonus=Math.min(30,S.bonus+4);S.food+=2;warn('オオカミの根城を討伐し切った！ '+lotName(d.lot)+'に戻った（食料2）','奪還');sceneDirty=true}}
- for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(50,75)*(1+(S.dens.length-1)*.6);if(enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<2){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
+ for(const d of S.dens){d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(50,75)*(1+(S.dens.length-1)*.6);if(enemies.filter(e=>e.mode==='go'||e.mode==='raid').length<2){const l=LOTS[d.lot];let best=-1,bd=70;fams.forEach((f,i)=>{if(f.taken||f.carry)return;const dd=dist(famPos(f),l);if(dd<bd){bd=dd;best=i}});
    if(best>=0){spawnEnemy('wolf','go',{kind:'house',fi:best},{x:l.x,y:l.y});msg('根城からオオカミが'+(best===0?'うちの家':fams[best].name+'家')+'へ向かった',1)}}}}
  T.grow-=dt;if(T.grow<=0){T.grow=20;if(S.stock>=5){let best=-1;fams.forEach((f,i)=>{if(i>0&&!f.taken&&f.stage<10&&(best<0||f.stage<fams[best].stage))best=i});if(best>=0){const fm=fams[best];S.stock-=5;fm.stage++;fm.dur=durMax(fm.stage);S.bonus=Math.min(30,S.bonus+1);msg('貯蔵庫の食料5で'+fm.name+'家が育った（段階'+fm.stage+'）。村が育つほど占拠されにくい')}}}
  T.evac-=dt;if(T.evac<=0){T.evac=60;let hungry=0;for(const fm of fams)if(fm.taken){if(S.stock>0)S.stock--;else if(fm.kids>1){fm.kids--;hungry++}}if(hungry)msg('貯蔵庫の食料が足りず、避難中の家族が'+hungry+'匹減った…（寄付で防げる）',1)}
@@ -511,7 +523,7 @@ function turfStep(dt){
 function calcChian(){
  const st=fams.reduce((a,f)=>a+f.stage,0);
  const v=st*.6+Math.min(20,S.stock*.5)+S.bonus-spies.length*10-debris.length*1.5-(M.turf?S.dens.length*6+S.sq.length*2+fams.filter(f=>f.taken).length*4+RELAYS.filter(r=>r.taken).length*3-S.forts.length*3:0);
- return clamp(Math.round(v),0,100)}
+ return clamp(Math.round(S.wolves?v:Math.max(v,55)),0,100)}
 
 // ---------- 入力 ----------
 addEventListener('keydown',e=>{key[e.code]=true;if((e.code==='Escape'||e.code==='KeyP')&&S){if(overlay==='ovPause')closeOv();else if(!overlay)openPause();return}if(overlay)return;if(e.code==='Space'){e.preventDefault();doLunge()}if(e.code==='KeyF')doCtx();if(e.code==='KeyG')disband();if(e.code==='KeyZ'&&S)openZukan()});
@@ -540,6 +552,7 @@ function doLunge(){if(!P||!P.alive||P.cd>0||overlay)return;const d=inputDir();le
 // ---------- 状況ボタン ----------
 let ctxAct=null;
 function findCtx(){
+ if(P&&P.alive&&me().carry){for(const li of emptyLots())if(dist(P,LOTS[li])<6)return{l:'ここに建てる',f:()=>placeHome(li)};return null}
  if(!P||!P.alive)return null;
  if(M.pals){const car=lost.filter(l=>l.state==='follow'&&!l.own);
   for(let i=1;i<fams.length;i++){const mine=car.filter(l=>l.fam===i);if(mine.length&&!fams[i].taken&&dist(P,famPos(fams[i]))<7)return{l:fams[i].name+'家に帰す',f:()=>returnKids(i,mine)}}
@@ -547,7 +560,7 @@ function findCtx(){
   const fm=mobs.filter(m=>m.state==='follow');if(fm.length)for(const b of burrows){const mine=fm.filter(m=>m.kind===b.kind);if(mine.length&&dist(P,b)<7)return{l:'巣穴に帰す',f:()=>returnMobs(b,mine)}}}
  if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(pal.helpers<3){msg('助っ人が3匹いると取り返せる（今 '+pal.helpers+'匹）');return}r.taken=false;S.rTaken[i]=0;S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
   for(const li of emptyLots())if(dist(P,LOTS[li])<5)return{l:'見張り台（材料3）',f:()=>{if(S.mat<3){msg('材料が3つ要る（今 '+S.mat+'）');return}S.mat-=3;S.forts.push(li);msg('見張り台を建てた。ここは根城にされない。治安アップ')}}}
- const h=famPos(me());if(dist(P,h)<6&&!me().taken)return{l:'おうち',f:openHome};
+ const h=famPos(me());if(dist(P,h)<6&&!me().taken&&!me().carry)return{l:'おうち',f:openHome};
  if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{S.food--;S.stock++;S.bonus=Math.min(30,S.bonus+.5);msg('貯蔵庫に食料を寄付した（貯蔵 '+S.stock+'。5たまるごとに村の家が1軒育つ）')}};
  for(let i=1;i<fams.length;i++){const f=fams[i];if(f.dur<durMax(f.stage)&&dist(P,famPos(f))<6){return{l:S.mat>0?'修理する':'修理（材料なし）',f:()=>{if(S.mat<1){msg('材料が足りない');return}S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+4);S.bonus=Math.min(30,S.bonus+1.5);msg(f.name+'家を修理した。治安アップ')}}}}
  return null}
@@ -599,21 +612,21 @@ function showSetup(hasSave,ask){
  '<h3>どうぶつ</h3><div class="grid">'+SPECIES.map(s=>'<button class="opt'+(s.id===setupSel.sp?' on':'')+'" data-sp="'+s.id+'">'+s.n+'</button>').join('')+'</div>'+
  '<h3>いろ</h3><div class="grid">'+[0,1,2,3,4,5,6].map(i=>'<button class="opt'+(i===setupSel.col?' on':'')+'" data-col="'+i+'">'+swatch(setupSel.sp,i)+esc(vName(setupSel.sp,i))+'</button>').join('')+'</div>'+
  '<h3>性格</h3><div class="grid">'+PERS.map((p,i)=>'<button class="opt'+(i===setupSel.pers?' on':'')+'" data-pers="'+i+'">'+p.n+'</button>').join('')+'</div><p class="note">ほかの人の村で、あなたの家族がこの性格で話します。</p>'+
- '<h3>家の名前（6文字まで）</h3><input id="sName" type="text" maxlength="6" autocomplete="off" value="'+esc(setupSel.name)+'">'+
- '<p class="note">「〇〇家」の〇〇になります。オンラインでは、ほかの人にも見えます。</p>'+
+ '<h3>名前（6文字まで）</h3><input id="sName" type="text" maxlength="6" autocomplete="off" value="'+esc(setupSel.name)+'">'+
+ '<p class="note">あなたの名前です。家は「〇〇家」になります。オンラインでは、ほかの人にも見えます。</p>'+
  (ask?'<p>このモードの記録を消して、はじめからにしますか？</p><div class="row"><button class="btn warn" id="bStart">消してはじめる</button><button class="btn sub" id="bNo">やめる</button></div>':
  '<div class="row"><button class="btn'+(hasSave?' sub':'')+'" id="bStart">'+(hasSave?'はじめから':'はじめる')+'</button><button class="btn sub" id="bBack">モード選択へ</button></div>');
  c.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{setupSel.sp=b.dataset.sp;showSetup(hasSave)});
  c.querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>{setupSel.col=+b.dataset.col;showSetup(hasSave)});
  c.querySelectorAll('[data-pers]').forEach(b=>b.onclick=()=>{setupSel.pers=+b.dataset.pers;showSetup(hasSave)});
  c.querySelector('#sName').oninput=e=>{setupSel.name=e.target.value};
- c.querySelector('#bStart').onclick=()=>{const nm=cleanName(setupSel.name);if(!nm){msg('家の名前を1〜6文字で入れてください（記号やURLは使えません）',1);return}setupSel.name=nm;if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,nm);closeOv();introHint();netSync()};
+ c.querySelector('#bStart').onclick=()=>{const nm=cleanName(setupSel.name);if(!nm){msg('名前を1〜6文字で入れてください（記号やURLは使えません）',1);return}setupSel.name=nm;if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,nm);closeOv();introHint();netSync()};
  const bn=c.querySelector('#bNo');if(bn)bn.onclick=()=>showSetup(hasSave);
  const bb=c.querySelector('#bBack');if(bb)bb.onclick=showTitle;
  const bc=c.querySelector('#bCont');if(bc)bc.onclick=()=>{if(load()){closeOv();msg('おかえりなさい（'+M.n+'）');netSync()}};
  openOv('ovSetup');
 }
-function introHint(){msg('目的は、家族を増やしておうちを育てること。迷子を見つけたら、その家か中継地点へ届けよう')}
+function introHint(){msg(me().carry?'まずは、家を建てる場所を決めよう。空き地（輪のある所）の上で緑のボタン':'目的は、家族を増やしておうちを育てること。迷子を見つけたら、その家か中継地点へ届けよう')}
 function openHome(){
  const f=me(),cap=capOf(f.stage),home=f.kids-f.walk-f.patrol,c=document.getElementById('homeCard');
  const cost=upCost(f.stage);
@@ -623,14 +636,14 @@ function openHome(){
  '<div class="mrow"><span>修理する（材料1・耐久+5）</span><button class="btn" id="hFix"'+(S.mat<1||f.dur>=durMax(f.stage)?' disabled':'')+'>修理</button></div>'+
  '<div class="mrow"><span>散歩に連れていく：'+f.walk+'匹</span><button class="btn sub" id="hW-">−</button><button class="btn sub" id="hW+"'+(home<1||f.walk>=6?' disabled':'')+'>＋</button></div>'+
  '<div class="mrow"><span>パトロール：'+f.patrol+'匹</span><button class="btn sub" id="hP-">−</button><button class="btn sub" id="hP+"'+(home<1||f.patrol>=4?' disabled':'')+'>＋</button></div>'+
- '<p class="note">散歩すると機嫌（今 '+Math.round(f.mood)+'）が上がり、はぐれにくくなります。パトロールの子は家のまわりで敵に噛みつきます。</p><button class="btn" data-close2>とじる</button>';
+ '<p class="note">散歩すると機嫌（今 '+Math.round(f.mood)+'）が上がり、はぐれにくくなります。パトロールの子は家のまわりで敵に噛みつきます。</p><div class="row"><button class="btn" data-close2>とじる</button><button class="btn sub" id="hMove">引っ越す</button></div><p class="note">引っ越すと、家が小さくなって後ろをついてきます。空き地の上で建て直せます。</p>';
  const on=(id,fn)=>{const b=c.querySelector('#'+CSS.escape(id));if(b)b.onclick=()=>{fn();openHome()}};
  on('hKid',()=>{S.food-=3;f.kids++;msg('子が生まれた！')});
  on('hUp',()=>{S.mat-=cost;f.stage++;f.dur=durMax(f.stage);msg('おうちが段階'+f.stage+'になった！')});
  on('hFix',()=>{S.mat--;f.dur=Math.min(durMax(f.stage),f.dur+5)});
  on('hW-',()=>{f.walk=Math.max(0,f.walk-1)});on('hW+',()=>{f.walk++});
  on('hP-',()=>{f.patrol=Math.max(0,f.patrol-1)});on('hP+',()=>{f.patrol++});
- c.querySelector('[data-close2]').onclick=closeOv;
+ c.querySelector('[data-close2]').onclick=closeOv;c.querySelector('#hMove').onclick=packHome;
  openOv('ovHome');
 }
 function openZukan(){
@@ -658,10 +671,13 @@ function down(){
  else if(f.kids>0){if(home<1)f.patrol--;f.kids--;msg('倒れてしまった…家の別の子に交代！ 倒れた場所を助けに行こう',1);respawnT=1.2}
  else{msg('倒れてしまった…しばらくしたら家で目を覚ます',1);respawnT=8}
 }
-function respawn(){const h=me().taken?{x:STORE.x,y:STORE.y+2}:famPos(me());P.x=h.x;P.y=h.y+4;P.hp=100;P.alive=true;P.inv=1.5;trail.forEach(t=>{t.x=P.x;t.y=P.y});walkPos=[]}
+function respawn(){const h=me().taken||me().carry?{x:STORE.x,y:STORE.y+2}:famPos(me());P.x=h.x;P.y=h.y+4;P.hp=100;P.alive=true;P.inv=1.5;trail.forEach(t=>{t.x=P.x;t.y=P.y});walkPos=[]}
 
 // ---------- 更新 ----------
 function update(dt){
+ if(me().carry&&P){const tx=P.x-Math.cos(P.ang)*3.4,ty=P.y-Math.sin(P.ang)*3.4,k=Math.min(1,dt*5);CARRY.x+=(tx-CARRY.x)*k;CARRY.y+=(ty-CARRY.y)*k}
+ if(S.settled&&S.pending.length){S.arrT=(S.arrT===undefined?35:S.arrT)-dt;if(S.arrT<=0){S.arrT=rnd(45,75);arrive()}}
+ if(!S.wolves){T.raid=Math.max(T.raid,50);T.parade=Math.max(T.parade,90);T.boss=Math.max(T.boss,240);T.spy=Math.max(T.spy,40);T.sq=Math.max(T.sq,25)}
  time+=dt;chian=calcChian();
  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.t-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.h=Math.max(.08,s.h+s.vh*dt);s.vh-=30*dt;if(s.t<=0)sparks.splice(i,1)}
  if(warnT>0){warnT-=dt;if(warnT<=0){document.getElementById('evCmp').style.display='none';document.getElementById('status').classList.remove('flash');layout()}}
@@ -712,11 +728,11 @@ function update(dt){
   if(M.pals&&P.alive){const len=walkPos.length+lost.filter(l=>l.state==='follow').length+mobs.filter(m=>m.state==='follow').length;
    fams.forEach((fm,i)=>{if(fm.cheerT>0)fm.cheerT-=dt;if(fm.cheerCd>0)fm.cheerCd-=dt;if(fm.sayT>0)fm.sayT-=dt;if(fm.passCd>0)fm.passCd-=dt;
     if(i>0&&!fm.taken&&!(fm.passCd>0)&&!(fm.cheerT>0)&&!(fm.sayT>0)&&dist(P,famPos(fm))<9&&!enemies.some(e=>dist(e,P)<20)){fm.passCd=70;speak(fm,'pass')}
-    if(i>0&&len>=5&&!dogs.length&&!fm.taken&&!(fm.cheerCd>0)&&dist(P,famPos(fm))<12&&!enemies.some(e=>dist(e,P)<20)){fm.cheerT=3.5;fm.cheerCd=120;const gift=Math.random()<.25;if(gift)S.food++;fm.cheerMsg=gift?'差し入れどうぞ！':pick(persOf(fm).cheer);if(gift)msg(fm.name+'家から差し入れをもらった（食料1）')}})}}
+    if(i>0&&len>=5&&!dogs.length&&!fm.taken&&!(fm.cheerCd>0)&&dist(P,famPos(fm))<12&&!enemies.some(e=>dist(e,P)<20)){fm.cheerT=3.5;fm.cheerCd=120;const gift=Math.random()<.13+fm.stage*.03;if(gift)S.food++;fm.cheerMsg=gift?'差し入れどうぞ！':pick(persOf(fm).cheer);if(gift)msg(fm.name+'家から差し入れをもらった（食料1）')}})}}
  // 届ける
  if(P.alive){for(const l of carried){const fm=fams[l.fam];if(!lost.includes(l))continue;
    if(M.pals&&!l.own)continue;
-   if(dist(P,famPos(fm))<6&&!fm.taken){fm.kids++;lost.splice(lost.indexOf(l),1);if(l.own){S.ownLost--;msg('おかえり！ うちの子が帰ってきた')}else{let food=1,bt='';if(M.batch){batchN=time-batchT<2.5?batchN+1:1;batchT=time;if(batchN>=3){food=2;bt='　まとめて届けた×2！'}else if(batchN===2){food=Math.random()<.5?2:1;bt='　まとめて届けた×1.5！'}}S.food+=food;const m=Math.random()<.6?1:0;S.mat+=m;S.bonus=Math.min(30,S.bonus+1);msg(fm.name+'家に届けた！ お礼に食料'+food+(m?'・材料1':'')+bt)}continue}
+   if(dist(P,famPos(fm))<6&&!fm.taken&&!fm.carry){fm.kids++;lost.splice(lost.indexOf(l),1);if(l.own){S.ownLost--;msg('おかえり！ うちの子が帰ってきた')}else{let food=1,bt='';if(M.batch){batchN=time-batchT<2.5?batchN+1:1;batchT=time;if(batchN>=3){food=2;bt='　まとめて届けた×2！'}else if(batchN===2){food=Math.random()<.5?2:1;bt='　まとめて届けた×1.5！'}}S.food+=food;const m=Math.random()<.6?1:0;S.mat+=m;S.bonus=Math.min(30,S.bonus+1);msg(fm.name+'家に届けた！ お礼に食料'+food+(m?'・材料1':'')+bt)}continue}
    if(l.ft>2)for(const r of RELAYS)if(!r.taken&&dist(P,r)<4.5){r.list.push({fam:l.fam,own:l.own,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1);if(!l.own){S.food+=1}msg('中継地点に預けた（ほかの人が運んでくれる）');break}}}
  for(const r of RELAYS)for(let i=r.list.length-1;i>=0;i--){const e=r.list[i];if(time>=e.t){fams[e.fam].kids++;if(e.own){S.ownLost--;msg('中継地点から、うちの子が帰ってきた！')}r.list.splice(i,1)}}
  // 倒れた場所の救出
@@ -735,7 +751,7 @@ function update(dt){
  for(const gh of ghosts){gh.cd-=dt;gh.emote-=dt;
   const ne=enemies.find(e=>!e.amb&&e.mode!=='leave'&&dist(e,gh)<14);
   if(gh.mode==='help'){if(!gh.helpE||!enemies.includes(gh.helpE)||gh.helpE.chase!==gh){gh.mode='walk';gh.wp=null}else{const e=gh.helpE;const a=Math.atan2(gh.y-e.y,gh.x-e.x);gh.x=clamp(gh.x+Math.cos(a)*9.5*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*9.5*dt,2,MAP-2);gh.ang=a}}
-  else if(ne&&gh.cd<=0&&(ne.mode==='go'||ne.mode==='raid')){gh.mode='help';gh.helpE=ne;gh.cd=35;ne.mode='chase';ne.chase=gh;ne.taunt=6;gh.emote=2;msg(gh.name+(gh.card?'':'さん')+'が助太刀「'+pick(persOf(gh).help)+'」 '+ne.d.n+'を引きつけている')}
+  else if(ne&&gh.cd<=0&&(ne.mode==='go'||ne.mode==='raid')){gh.mode='help';gh.helpE=ne;gh.cd=35;ne.mode='chase';ne.chase=gh;ne.taunt=4+Math.min(10,gh.power||gh.kids||0)*.5;gh.emote=2;msg(gh.name+(gh.card?'':'さん')+'が助太刀「'+pick(persOf(gh).help)+'」 '+ne.d.n+'を引きつけている')}
   else if(ne){const a=Math.atan2(gh.y-ne.y,gh.x-ne.x);gh.x=clamp(gh.x+Math.cos(a)*8*dt,2,MAP-2);gh.y=clamp(gh.y+Math.sin(a)*8*dt,2,MAP-2);gh.ang=a}
   else{if(!gh.wp){const opts=[...LOTS,...RELAYS,STORE];gh.wp=pick(opts)}if(gh.pause>0){gh.pause-=dt}else{const d=moveTo(gh,gh.wp.x+2,gh.wp.y+2,6,dt);if(d<1){gh.wp=null;gh.pause=rnd(2,5);if(Math.random()<.5)gh.emote=1.5}}}
   pushOut(gh,.8);
@@ -844,9 +860,9 @@ function update(dt){
  if(M.regen){T.regen-=dt;if(T.regen<=0){T.regen=30;fams.forEach((fm,fi)=>{if(fm.dur<durMax(fm.stage)&&!enemies.some(e=>e.mode==='raid'&&e.tgt&&e.tgt.fi===fi))fm.dur++})}}
  T.spy-=dt;if(T.spy<=0){T.spy=rnd(40,60);if(spies.length<2&&Math.random()<1-chian/120){const p=edgePoint();spies.push({x:clamp(p.x,4,MAP-4),y:clamp(p.y,4,MAP-4),ang:rnd(0,6.3),state:'walk',t:2,life:150});msg('どこかにスパイが紛れ込んだみたい…')}}
  T.boss-=dt;if(T.boss<=0&&!enemies.some(e=>e.d.boss)){T.boss=9999;spawnEnemy('boss','go',raidTarget());warn('レイドボス「ヌシのクマ」が現れた！')}
- T.npc-=dt;if(T.npc<=0){T.npc=rnd(60,100);const fm=fams[ri(1,fams.length-1)];if(!fm.taken)if(Math.random()<.3+chian/200&&fm.stage<8){fm.stage++;fm.dur=durMax(fm.stage)}if(fm.kids<capOf(fm.stage))fm.kids++}
+ T.npc-=dt;if(T.npc<=0){T.npc=rnd(60,100);const fm=fams[ri(1,fams.length-1)];if(fm&&fams.length>1&&!fm.taken)if(Math.random()<.3+chian/200&&fm.stage<8){fm.stage++;fm.dur=durMax(fm.stage)}if(fm.kids<capOf(fm.stage))fm.kids++}
  const amb=enemies.filter(e=>e.amb&&e.mode!=='leave'),want=Math.max(0,3-Math.floor(chian/25));
- if(amb.length<want&&Math.random()<dt*.05)spawnEnemy('wolf','roam',null,{x:pick([8,MAP-8]),y:rnd(10,MAP-10)});
+ if(S.wolves&&amb.length<want&&Math.random()<dt*.05)spawnEnemy('wolf','roam',null,{x:pick([8,MAP-8]),y:rnd(10,MAP-10)});
  if(amb.length>want){const e=amb.find(x=>x.mode==='roam');if(e)e.mode='leave'}
  zkTick-=dt;if(zkTick<=0){zkTick=.5;updateZukan()}
  T.save-=dt;if(T.save<=0){T.save=5;save()}
@@ -993,7 +1009,7 @@ function toScreenDir(wx,wy){const y=camYaw(),c=Math.cos(y),s=Math.sin(y);return{
 
 // ---------- 地面と動かない物 ----------
 let worldGroup=null;
-const propViews=new Map();let storeApples=[],houseViews=[],burrowRings=[],lotRings=[];
+const yard=new Map();const propViews=new Map();let storeApples=[],houseViews=[],burrowRings=[],lotRings=[];
 const TREE_C=[0x4f7a2e,0x5c8a34,0x3f6a2a,0x6b913a];
 function mesh(geo,c,parent,x,y,z,sx,sy,sz,cast){const m=new THREE.Mesh(geo,typeof c==='number'?mat(c):c);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=cast!==false;m.receiveShadow=true;parent.add(m);return m}
 const CYL=new THREE.CylinderGeometry(.2,.34,1,6),ICO=new THREE.IcosahedronGeometry(1,0),CONE4=new THREE.ConeGeometry(1,1,4),CONE=new THREE.ConeGeometry(.24,.95,4),SPH=new THREE.IcosahedronGeometry(1,1);
@@ -1006,7 +1022,7 @@ function buildScene(){
  const SP=MAP+44,cvs=document.createElement('canvas');cvs.width=cvs.height=1024;const x2=cvs.getContext('2d'),N=160,CS=1024/N,WS=SP/N;
  const hsh=(i,j,k)=>{const t=Math.sin(i*127.1+j*311.7+k*74.7)*43758.5453;return t-Math.floor(t)};
  const PAL={meadow:['#76a348','#6a9440','#7fab50','#5f8a3a','#86b356'],forest:['#36522a','#3d5a2b','#476a30','#2f4a24'],dirt:['#9c865e','#a38d64','#8d7650'],path:['#b39a6a','#a8905f']};
- const used=new Set(fams.map(f=>f.lot));
+ const used=new Set();
  for(let i=0;i<N;i++)for(let j=0;j<N;j++){
   const x=-SP/2+(i+.5)*WS+C,y=-SP/2+(j+.5)*WS+C,own=hsh(i,j,2),blk=hsh(i>>1,j>>1,1);
   const inside=x>0&&y>0&&x<MAP&&y<MAP;let pal=inside?PAL.meadow:PAL.forest;
@@ -1036,7 +1052,7 @@ function buildScene(){
   else{v.box=mesh(BOXG,0xb9895a,g3,0,.7,0,1.4,1.4,1.4);mesh(BOXG,0x7a5230,v.box,0,0,.51,1.02,.12,.02,false)}
   propViews.set(p,v)}
  // 空き地・中継地点・貯蔵庫・巣穴
- lotRings=[];LOTS.forEach((l,i)=>{if(used.has(i))return;const r=new THREE.Mesh(new THREE.RingGeometry(2.7,3.1,32),flatMat(0xf3ead6,.55));r.rotation.x=-Math.PI/2;r.position.set(l.x-C,.06,l.y-C);gr.add(r)});
+ lotRings=[];LOTS.forEach((l,i)=>{const r=new THREE.Mesh(new THREE.RingGeometry(2.7,3.1,32),flatMat(0xf3ead6,.55));r.rotation.x=-Math.PI/2;r.position.set(l.x-C,.06,l.y-C);gr.add(r);lotRings[i]=r});
  for(const r of RELAYS){const g3=new THREE.Group();g3.position.set(r.x-C,0,r.y-C);gr.add(g3);mesh(CYL,0x6b4428,g3,0,2,0,.6,4,.6);r.flag=mesh(BOXG,0x3f7fc4,g3,.9,3.6,0,1.8,1,.08)}
  {const g3=new THREE.Group();gr.add(g3);mesh(BOXG,0xc48a4a,g3,0,1.5,0,5.6,3,3.4);const roof=mesh(CONE4,0x8a5a32,g3,0,3.9,0,4.6,1.8,3.2);roof.rotation.y=Math.PI/4;
   storeApples=[];for(let i=0;i<12;i++)storeApples.push(mesh(BOXG,0xe0533f,g3,-2.2+(i%6)*.88,.35+Math.floor(i/6)*.55,1.95,.45,.45,.45,false))}
@@ -1048,7 +1064,7 @@ let playerRing=null;
 // 家は10段階それぞれ別の形。屋根・旗・飾りが家族の色になる
 const DISC=new THREE.CylinderGeometry(1,1,1,20),TOWER=new THREE.CylinderGeometry(1,1,1,8),CONE8=new THREE.ConeGeometry(1,1,8);
 function buildHouse(f){
- const g3=new THREE.Group(),st=f.stage,lk=lookFor(f.sp,f.col),col=f.taken?0x4a4d56:lk.c1,col2=f.taken?0x2e3038:lk.c2,WALL=f.taken?0x8c8578:0xe8d3a8,WOOD=f.taken?0x4a3a2c:0x7a5230,DARK=f.taken?0x2e241c:0x6b4428;
+ const g3=new THREE.Group(),st=f.stage,lk=lookFor(f.sp,f.col),yd=f.taken||f.carry?null:mesh(DISC,flatMat(0xe9f2b4,.32),g3,0,.04,0,yardR(f.stage),.02,yardR(f.stage)*.9,false),col=f.taken?0x4a4d56:lk.c1,col2=f.taken?0x2e3038:lk.c2,WALL=f.taken?0x8c8578:0xe8d3a8,WOOD=f.taken?0x4a3a2c:0x7a5230,DARK=f.taken?0x2e241c:0x6b4428;
  const ring=(n,r,rz,fn)=>{for(let k=0;k<n;k++){const a=k/n*Math.PI*2;fn(Math.cos(a)*r,Math.sin(a)*r*rz,a)}};
  const roof=(x,y,z,w,h,d,c)=>{const m=mesh(CONE4,c,g3,x,y+h/2,z,w*.83,h,d*.83);m.rotation.y=Math.PI/4;return m};
  const flag=(x,z,h)=>{mesh(CYL,DARK,g3,x,h/2,z,.35,h,.35);mesh(BOXG,col,g3,x+.55,h-.35,z,1.1,.6,.06)};
@@ -1126,15 +1142,23 @@ function draw(dt){
  // 木・草むら・箱
  for(const [p,v] of propViews){v.g.position.x=p.x-C+(p.sh>0?Math.sin(time*80)*.12:0);v.fruit.forEach(m=>m.visible=p.cd<=0);if(v.box)v.box.visible=p.cd<=0}
  // 家
- fams.forEach((f,i)=>{const k=f.stage+'|'+f.sp+'|'+f.col+'|'+(f.taken?1:0);if(!houseViews[i]||houseViews[i].userData.k!==k){if(houseViews[i])worldGroup.remove(houseViews[i]);houseViews[i]=buildHouse(f);houseViews[i].userData.k=k}
-  const p=famPos(f),look=lookFor(f.sp,f.col),home=f.taken?0:Math.min(8,f.kids-f.walk-f.patrol);
+ lotRings.forEach((r,i)=>{if(r)r.visible=!fams.some(f=>f.lot===i)});
+ fams.forEach((f,i)=>{const k=f.stage+'|'+f.sp+'|'+f.col+'|'+(f.taken?1:0)+'|'+f.lot;if(!houseViews[i]||houseViews[i].userData.k!==k){if(houseViews[i])worldGroup.remove(houseViews[i]);houseViews[i]=buildHouse(f);houseViews[i].userData.k=k}
+  if(f.carry){houseViews[i].position.set(CARRY.x-C,.25+Math.abs(Math.sin(time*6))*.2,CARRY.y-C);houseViews[i].scale.setScalar(.42)}
+  const p=famPos(f),look=lookFor(f.sp,f.col),home=f.taken||f.carry?0:Math.min(8,f.kids-f.walk-f.patrol);
   if(f.taken){const n=Math.min(3,f.kids-f.walk),ti=fams.filter((x,j)=>x.taken&&j<i).length;for(let k2=0;k2<n;k2++)placeA(av('ev'+i+'_'+k2,look,.55),STORE.x-5+ti*1.6,STORE.y+3.2+k2*1.1,Math.PI/2)}
-  const hr=f.stage>=10?6:f.stage>=8?5.2:f.stage>=7?4:f.stage>=5?3.2:2.7;for(let k2=0;k2<home;k2++){const a=k2/Math.max(1,home)*Math.PI*2+time*.15;const ch=f.cheerT>0;placeA(av('h'+i+'_'+k2,look,.62),p.x+Math.cos(a)*hr,p.y+Math.sin(a)*hr*.85,ch&&P?Math.atan2(P.y-p.y,P.x-p.x):a+Math.PI/2,ch?{y:Math.abs(Math.sin(time*9+k2*1.3))*.7,mv:true}:undefined)}
+  // 庭：家（半径の内側）のまわり、その3倍までの範囲を子がうろうろする
+  const hr=houseR(f.stage),R1=yardR(f.stage),ch=f.cheerT>0;for(let k2=0;k2<home;k2++){const key=i+'_'+k2;let y=yard.get(key);
+   const spot=()=>{const a=rnd(0,6.283),r=rnd(hr+.5,R1);return{x:p.x+Math.cos(a)*r,y:p.y+Math.sin(a)*r*.9}};
+   if(!y||y.lot!==f.lot){const q=spot();y={x:q.x,y:q.y,tx:q.x,ty:q.y,t:rnd(0,3),ang:0,lot:f.lot};yard.set(key,y)}
+   y.t-=dt;if(y.t<=0){const q=spot();y.tx=q.x;y.ty=q.y;y.t=rnd(2.5,7)}
+   const dx=y.tx-y.x,dy=y.ty-y.y,d=Math.hypot(dx,dy);if(d>.15&&!ch){const stp=Math.min(d,2.4*dt);y.x+=dx/d*stp;y.y+=dy/d*stp;y.ang=lerpAng(y.ang,Math.atan2(dy,dx),Math.min(1,dt*8))}
+   placeA(av('h'+i+'_'+k2,look,.62),y.x,y.y,ch&&P?Math.atan2(P.y-y.y,P.x-y.x):y.ang,ch?{y:Math.abs(Math.sin(time*9+k2*1.3))*.7,mv:true}:undefined)}
   if(f.cheerT>0)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,'「'+(f.cheerMsg||'わーい！')+'」','#f6c445','#2f2a22');
   else if(f.sayT>0&&!f.taken)lab(p.x,p.y,(f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6)+1.4,'「'+f.say+'」','#f6c445','#2f2a22');
   for(let k2=0;k2<(f.taken?0:f.patrol);k2++){const a=time*.6+k2*Math.PI*2/f.patrol;placeA(av('pt'+i+'_'+k2,look,.72),p.x+Math.cos(a)*5.5,p.y+Math.sin(a)*4.8,a+Math.PI/2)}
   const carrying=lost.some(l=>l.state==='follow'&&l.fam===i);
-  lab(p.x,p.y,f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6,(i===0?'★':f.pid?'◆':'')+f.name+'家　'+(f.taken?'乗っ取られた':vName(f.sp,f.col)+'・'+f.kids+'匹'),f.taken?'#d9534f':i===0?'#a9c94b':'#2f2a22','#2f2a22',!f.taken&&f.dur<durMax(f.stage)?f.dur/durMax(f.stage):null,'#e8913a')});
+  lab(p.x,p.y,f.stage>=10?10.5:f.stage>=9?7.6:f.stage>=7?5.6:f.stage>=5?4:2.6,(i===0?'★':f.pid?'◆':'')+f.name+'家　'+(f.carry?'引っ越し中':f.taken?'乗っ取られた':vName(f.sp,f.col)+'・'+f.kids+'匹'),f.taken?'#d9534f':i===0?'#a9c94b':'#2f2a22','#2f2a22',!f.taken&&f.dur<durMax(f.stage)?f.dur/durMax(f.stage):null,'#e8913a')});
  for(const i of emptyLots())lab(LOTS[i].x,LOTS[i].y,.5,'空き地','rgba(255,250,240,.55)','#6d6252');
  for(const d of S.dens){const l=LOTS[d.lot],v=ob('den'+d.lot,DENG);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,5.4,'オオカミの根城','#d9534f','#fff')}
  for(const q of S.sq){if(q.st<1)continue;const l=LOTS[q.lot],v=ob('sq'+q.lot+'_'+q.st,q.st>1?SQG2:SQG1);v.g.position.set(l.x-C,0,l.y-C);lab(l.x,l.y,3.6,q.st>1?'オオカミが占拠中':'オオカミが住みついた','#d9534f','#fff',q.t/SQT(q),'#e8913a')}
@@ -1192,7 +1216,7 @@ function draw(dt){
    const sick=M.pals&&!l.own&&l.ft>HOMESICK;lab(t.x,t.y,1.9,(l.own?'うちの子':lf.name+'家')+(M.pals&&!l.own?' '+'♥'.repeat(hearts(l.ft)):'')+(sick?' 帰りたい…':''),sick?'#f2a3bf':'#f6c445','#2f2a22')}
   const pv=av('player',look,1);placeA(pv,P.x,P.y,P.ang,{mv:P.lunge>0});pv.g.visible=!(P.inv>0&&Math.floor(time*20)%2);
   playerRing.visible=true;playerRing.position.set(P.x-C,3.1+Math.sin(time*3)*.12,P.y-C);playerRing.rotation.y=time*2;
-  const hr=P.hp/100;lab(P.x,P.y,2.35,'','','',hr,hr<.25?'#da4a3d':hr<.5?'#e8a23d':'#7fcf5a',true)}
+  const hr=P.hp/100;lab(P.x,P.y,2.5,f0.name,'','',hr,hr<.25?'#da4a3d':hr<.5?'#e8a23d':'#7fcf5a',true)}
  else if(playerRing)playerRing.visible=false;
  sweep();renderer.render(scene,activeCam());labEnd();
 }
@@ -1225,6 +1249,7 @@ function drawMini(small){small=small===true;
 const $=id=>document.getElementById(id);
 function setT(id,v){const el=$(id);v=String(v);if(el.textContent!==v)el.textContent=v}
 function nextText(){const f=me();
+ if(f.carry)return S.settled?'引っ越し中：空き地で <b>家を建てる</b>':'<b>家を建てる場所</b> を決めよう（空き地の上で緑のボタン）';
  if(!P.alive)return '倒れた…家で目を覚ますのを待つ';
  if(colo.on)return 'コロシアム：<b>大オオカミ</b> と一騎打ち（輪から離れると負け）';
  if(f.taken)return '<b>うちの家</b> を取り返す（見張りのオオカミを倒す）';
