@@ -995,9 +995,9 @@ function update(dt){
  T.spy-=dt;if(T.spy<=0){T.spy=rnd(40,60);if(thr>=2&&spies.length<2&&Math.random()<1-chian/120){const p=edgePoint();spies.push({x:clamp(p.x,4,MAP-4),y:clamp(p.y,4,MAP-4),ang:rnd(0,6.3),state:'walk',t:2,life:150});msg('どこかにスパイが紛れ込んだみたい…')}}
  T.boss-=dt;if(T.boss<=0&&!enemies.some(e=>e.d.boss)){if(Math.random()<.1){T.boss=9999;spawnEnemy('boss','go',raidTarget());warn('ヌシのクマが現れた！ 頭の上のメーターが体力','ヌシ')}else T.boss=240}
  T.npc-=dt;if(T.npc<=0){T.npc=rnd(60,100);const fm=fams.length>1?fams[ri(1,fams.length-1)]:null;if(fm&&!fm.taken){if(Math.random()<.3+chian/200&&fm.stage<8){fm.stage++;fm.dur=durMax(fm.stage)}if(fm.kids<capOf(fm.stage))fm.kids++}}
- const amb=enemies.filter(e=>e.amb&&e.mode!=='leave'),want=Math.round(Math.ceil(Math.max(0,3-Math.floor(chian/25))/2)*emul());
- if(S.wolves&&thr>=2&&amb.length<want&&Math.random()<dt*.025)spawnEnemy('wolf','roam',null,{x:pick([8,MAP-8]),y:rnd(10,MAP-10)});
- if(amb.length>want){const e=amb.find(x=>x.mode==='roam');if(e)e.mode='leave'}
+ // うろつくだけのオオカミはやめた。治安が低いほど、空き地を取りに来る回数が増える（治安75以上なら、この分は来ない）
+ for(const e of enemies)if(e.amb&&e.mode==='roam')e.mode='leave';
+ {const want=Math.ceil(Math.max(0,3-Math.floor(chian/25))/2);if(S.wolves&&thr>=2&&want>0&&Math.random()<dt*.005*want)startSquat()}
  zkTick-=dt;if(zkTick<=0){zkTick=.5;updateZukan()}
  if(T.spyShow>0)T.spyShow-=dt;
  T.save-=dt;if(T.save<=0){T.save=5;save();logSave()}
