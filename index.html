@@ -77,15 +77,15 @@ button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 #bossCmp{display:none;flex-direction:column;align-items:stretch;gap:3px;width:min(70vw,300px);border-radius:10px}
 #bossCmp b{font-family:var(--display);font-weight:400;color:var(--blood)} #bossCmp .lv-track i{background:var(--blood)}
 /* 下：お知らせ（Anymalの #hint） */
-#hint{position:absolute;left:50%;bottom:calc(var(--sb) + 14px);transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 14px;font-size:12.5px;max-width:calc(100vw - 32px);width:max-content;text-align:center;line-height:1.5;pointer-events:none;transition:opacity .35s;opacity:0}
+#hint{position:absolute;left:12px;top:calc(var(--st) + 60px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px 12px;font-size:12px;max-width:calc(100vw - 144px);width:max-content;text-align:left;line-height:1.4;pointer-events:none;transition:opacity .35s;opacity:0}
 #hint.on{opacity:1}
 #pauseNext b{color:var(--moss)}
 #hint.go{border-color:var(--blood);background:rgba(150,36,28,.9);color:#fff}
 #hint.ev{border-color:rgba(218,74,61,.8)} #hint .hw b{color:var(--blood);margin-right:6px} #hint.go .hw b{color:#ffd9d2} #hint .hw+div{border-top:1px dashed var(--line);margin-top:3px;padding-top:3px}
 /* スティックと攻撃ボタン */
-#joy{position:absolute;left:24px;bottom:calc(var(--sb) + 104px);width:120px;height:120px;border-radius:50%;background:rgba(17,21,15,.45);border:1px solid var(--line);touch-action:none}
+#joy{position:absolute;left:24px;bottom:calc(var(--sb) + 70px);width:120px;height:120px;border-radius:50%;background:rgba(17,21,15,.45);border:1px solid var(--line);touch-action:none}
 #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(239,235,220,.25);border:1px solid rgba(239,235,220,.5);pointer-events:none}
-.tbtns{position:absolute;right:20px;bottom:calc(var(--sb) + 108px);display:grid;justify-items:end;gap:12px}
+.tbtns{position:absolute;right:20px;bottom:calc(var(--sb) + 74px);display:grid;justify-items:end;gap:12px}
 #tBite{width:88px;height:88px;font-size:16px;border-radius:50%;border:1px solid rgba(239,235,220,.4);background:rgba(218,74,61,.55);font-weight:700;touch-action:none}
 #tDis{height:40px;padding:0 14px;font-size:13px;border-radius:999px;border:1px solid rgba(239,235,220,.4);background:rgba(17,21,15,.6);font-weight:700;touch-action:none;display:none}
 #miniS{position:absolute;right:12px;width:96px;height:96px;border-radius:10px;border:1px solid var(--line);background:var(--panel);pointer-events:auto;cursor:pointer;touch-action:manipulation;display:none}
@@ -211,7 +211,7 @@ let hudB=0,miniB=0;
 // HUDの並び：上に1行の枠、その右下に小地図（タップで一時停止）、小地図の下に村の発展。知らせは画面の下
 function layout(){const v=document.getElementById('vitals').getBoundingClientRect(),st=document.getElementById('status');hudB=v.bottom+4;
  const on=typeof miniS!=='undefined'&&miniS.style.display==='block',top=v.bottom+8;if(typeof miniS!=='undefined')miniS.style.top=top+'px';
- st.style.top=(on?top+96+6:top)+'px';st.style.display=typeof S!=='undefined'&&S?'grid':'none';{const ev=document.getElementById('evCmp');ev.style.top=top+'px';ev.style.maxWidth=Math.max(120,W-12-(on?120:12))+'px'}miniB=(on?top+96+6:top)+st.getBoundingClientRect().height+4}
+ st.style.top=(on?top+96+6:top)+'px';st.style.display=typeof S!=='undefined'&&S?'grid':'none';{const ev=document.getElementById('evCmp'),mw=Math.max(120,W-12-(on?120:12))+'px';ev.style.top=top+'px';ev.style.maxWidth=mw;const eh=ev.style.display==='flex'?ev.getBoundingClientRect().height+6:0;hintEl.style.top=(top+eh)+'px';hintEl.style.maxWidth=mw}miniB=(on?top+96+6:top)+st.getBoundingClientRect().height+4}
 addEventListener('resize',resize);
 const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(v,a,b)=>v<a?a:v>b?b:v;
