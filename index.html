@@ -319,7 +319,7 @@ function arrive(){const el=emptyLots();if(!el.length||!S.pending.length)return;c
 function startWorld(){
  fams.forEach(f=>{if(f.pers===undefined)f.pers=ri(0,PERS.length-1)});
  buildProps();makeGhosts();ghosts.forEach(g=>g.pers=ri(0,PERS.length-1));cardGhosts();items=[];lost=[];enemies=[];spies=[];debris=[];mobs=[];if(S.guided===undefined)S.guided=0;
- if(!S.pending)S.pending=[];if(S.wolves===undefined)S.wolves=true;if(S.dev===undefined){S.dev=fams.reduce((a,f)=>a+f.stage,0);S.devMax=S.dev;S.armed=S.dev>=DEV.arm}if(S.dev>DEV.max)S.dev=DEV.max;if(S.devMax>DEV.max)S.devMax=DEV.max;if(!S.gen)S.gen=1;fallDue=rebirthDue=false;if(S.settled===undefined)S.settled=true;
+ if(!S.pending)S.pending=[];if(S.wolves===undefined)S.wolves=true;if(S.dev===undefined){S.dev=fams.reduce((a,f)=>a+f.stage,0);S.devMax=S.dev;S.armed=S.dev>=DEV.arm}if(S.dev>DEV.max)S.dev=DEV.max;if(S.devMax>DEV.max)S.devMax=DEV.max;if(!S.gen)S.gen=1;if(S.food<0)S.food=0;if(S.mat<0)S.mat=0;fallDue=rebirthDue=false;if(S.settled===undefined)S.settled=true;
  const h=me().carry?{x:C,y:C+8}:famPos(me());CARRY.x=h.x;CARRY.y=h.y+1;P={x:h.x,y:h.y+4,vx:0,vy:0,hp:100,ang:-Math.PI/2,lunge:0,ldx:0,ldy:0,cd:0,inv:0,alive:true,hit:new Set()};
  trail=[];for(let i=0;i<60;i++)trail.push({x:P.x,y:P.y});walkPos=[];
  T={raid:55,raidMax:55,npcLost:6,spy:35,boss:240,npc:80,save:5,mob:4,regen:30,parade:75,evac:60,sq:110,colo:0,grow:20,dev:DEV.tick};if(S.bossT>0)T.boss=S.bossT;colo={on:false,aud:0};sparks=[];dogs=(S.dogs||[]).map(hp=>newDog(hp));
@@ -573,7 +573,7 @@ function turfStep(dt){
  // 中継地点：守りが2匹未満だと、行列に取られる
  const mem=enemies.filter(e=>e.par&&e.mode==='parade');
  RELAYS.forEach((r,i)=>{
-  if(!r.taken&&r.list.length<2&&mem.some(e=>dist(e,r)<5)){r.taken=true;S.rTaken[i]=1;devLose(4);for(const e of r.list){fams[e.fam].kids++;if(e.own)S.ownLost--}r.list=[];msg('中継地点が行列に取られた！ 助っ人3匹を連れて行くと取り返せる',1)}})}
+  if(!r.taken&&r.list.length<2&&mem.some(e=>dist(e,r)<5)){r.taken=true;S.rTaken[i]=1;devLose(4);for(const e of r.list){fams[e.fam].kids++;if(e.own)S.ownLost--}r.list=[];msg('中継地点が行列に取られた！ 敵がいないときに行けば取り返せる',1)}})}
 function calcChian(){
  const st=fams.reduce((a,f)=>a+f.stage,0);
  const v=st*.6+Math.min(20,S.stock*.5)+S.bonus-spies.length*10-debris.length*1.5-(M.turf?S.dens.length*6+S.sq.reduce((a,q)=>a+(q.hold?.5:2),0)+fams.filter(f=>f.taken).length*4+RELAYS.filter(r=>r.taken).length*3-S.forts.length*3:0);
@@ -612,10 +612,10 @@ function findCtx(){
   for(let i=1;i<fams.length;i++){const mine=car.filter(l=>l.fam===i);if(mine.length&&!fams[i].taken&&dist(P,famPos(fams[i]))<7)return{l:fams[i].name+'家に帰す',f:()=>returnKids(i,mine)}}
   if(car.length)for(const r of RELAYS)if(!r.taken&&dist(P,r)<5)return{l:'預ける',f:()=>{for(const l of car){r.list.push({fam:l.fam,own:false,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1)}S.food+=car.length;msg('中継地点に'+car.length+'匹預けた。お礼に食料'+car.length+'（なつき分はなし）')}};
   const fm=mobs.filter(m=>m.state==='follow');if(fm.length)for(const b of burrows){const mine=fm.filter(m=>m.kind===b.kind);if(mine.length&&dist(P,b)<7)return{l:'巣穴に帰す',f:()=>returnMobs(b,mine)}}}
- if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(pal.helpers<3){msg('助っ人が3匹いると取り返せる（今 '+pal.helpers+'匹）');return}r.taken=false;S.rTaken[i]=0;devAdd(2);S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
+ if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(!r.taken)return;if(enemies.some(e=>e.mode!=='leave'&&e.hp>0&&dist(e,r)<16)){msg('近くの敵を追い払うと、中継地点を取り返せる');return}r.taken=false;S.rTaken[i]=0;devAdd(2);S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
   for(const li of emptyLots())if(dist(P,LOTS[li])<5)return{l:'見張り台（材料'+COST.fort+'）',f:()=>{if(S.mat<COST.fort){msg('材料が'+COST.fort+'つ要る（今 '+S.mat+'）');return}S.mat-=COST.fort;devAdd(2);S.forts.push(li);msg('見張り台を建てた。ここは根城にされない。治安アップ')}}}
  const h=famPos(me());if(dist(P,h)<6&&!me().taken&&!me().carry)return{l:'おうち',f:openHome};
- if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{S.food--;S.stock++;S.bonus=Math.min(30,S.bonus+.5);msg('貯蔵庫に食料を寄付した（貯蔵 '+S.stock+'。'+COST.grow+'たまるごとに村の家が1軒育つ）')}};
+ if(dist(P,STORE)<6&&S.food>0)return{l:'寄付する',f:()=>{if(S.food<1)return;S.food--;S.stock++;S.bonus=Math.min(30,S.bonus+.5);msg('貯蔵庫に食料を寄付した（貯蔵 '+S.stock+'。'+COST.grow+'たまるごとに村の家が1軒育つ）')}};
  for(let i=1;i<fams.length;i++){const f=fams[i];if(f.dur<durMax(f.stage)&&dist(P,famPos(f))<6){return{l:S.mat>=COST.fix?'修理する':'修理（材料'+COST.fix+'）',f:()=>{if(S.mat<COST.fix){msg('材料が'+COST.fix+'つ要る（今 '+S.mat+'）');return}S.mat-=COST.fix;f.dur=Math.min(durMax(f.stage),f.dur+4);S.bonus=Math.min(30,S.bonus+1.5);msg(f.name+'家を修理した。治安アップ')}}}}
  return null}
 function doCtx(){if(ctxAct&&!overlay)ctxAct.f()}
@@ -824,7 +824,7 @@ function update(dt){
  const famPatrol=f.patrol;
  for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];
   if(e.flash>0)e.flash-=dt;
-  if(e.hp<=0){const n=e.d.boss?10:ri(2,3);for(let k=0;k<n;k++)spawnItem(e.x,e.y,'food');const m=e.d.boss?8:ri(0,2);for(let k=0;k<m;k++)spawnItem(e.x,e.y,'mat');S.bonus=Math.min(30,S.bonus+(e.d.boss?10:e.amb?.5:1.5));if(e.d.boss)devAdd(5);msg(e.d.n+'をやっつけた！');if(!e.amb)S.lossStreak=0;enemies.splice(i,1);if(e.lead)endParade(e,true);if(e.d.boss){T.boss=480;document.getElementById('bossCmp').style.display='none'}continue}
+  if(e.hp<=0){const wf=e.type==='wolf',n=e.d.boss?10:wf?1:ri(2,3);for(let k=0;k<n;k++)spawnItem(e.x,e.y,'food');const m=e.d.boss?8:wf?0:ri(0,2);for(let k=0;k<m;k++)spawnItem(e.x,e.y,'mat');S.bonus=Math.min(30,S.bonus+(e.d.boss?10:e.amb?.5:1.5));if(e.d.boss)devAdd(5);msg(e.d.n+'をやっつけた！');if(!e.amb)S.lossStreak=0;enemies.splice(i,1);if(e.lead)endParade(e,true);if(e.d.boss){T.boss=480;document.getElementById('bossCmp').style.display='none'}continue}
   // パトロール
   if(famPatrol>0&&dist(e,famPos(f))<10){e.hp-=dt*.3*famPatrol;e.flash=Math.max(e.flash,.05)}
   if(M.turf&&P.alive&&e.tgt&&e.tgt.kind==='house'&&e.tgt.fi>0&&(e.mode==='raid'||e.mode==='chase')){const hf=fams[e.tgt.fi],hp2=famPos(hf),n=Math.min(3,hf.kids-hf.walk-hf.patrol);if(!hf.taken&&n>0&&dist(P,hp2)<14&&dist(e,hp2)<12){e.hp-=dt*.12*n;e.flash=Math.max(e.flash,.05);if(!e.helped){e.helped=1;msg(hf.name+'家の子が加勢してくれた！')}}}
