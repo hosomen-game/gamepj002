@@ -156,6 +156,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
  <div class="row"><button class="btn sub" id="bView">視点：3D</button><button class="btn sub" id="bZi">近づく</button><button class="btn sub" id="bZo">離れる</button></div>
  <div class="row"><button class="btn sub" id="bTitle">タイトルへ</button><button class="btn sub" id="bNet">カードを受け取り直す</button></div>
  <p class="note" id="netNote"></p>
+ <p class="note" id="logRow" style="text-align:right;opacity:.55"><a href="#" id="bLog" style="color:inherit">調整用ログをコピー</a></p>
 </div></div>
 <div class="screen" id="ovHelp"><div class="card">
 <h2>遊び方（試作）</h2>
@@ -183,7 +184,7 @@ const MAP=168,C=MAP/2,SAVE_KEY='nonbiri_maigo_proto_v1';
 // モード：ほそめん版（不便で厳しめ）と Fable版（列が主役・詰まない）
 const MODES={
  online:{id:'online',n:'ゲームスタート',sub:'お隣さんの家が建つ',desc:'ほかの人の家の名前・種類・色・段階を読み込み、お隣さんとして建てる。自分の表札も登録する。通信は1日1回、その日はじめて遊んだときだけ。',net:true,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true},
- offline:{id:'offline',n:'ミュート',sub:'通信なし',desc:'通信をいっさいしない。お隣さんはこの端末の中の家族だけ。遊びの中身は同じ。',net:false,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
+ offline:{id:'offline',hide:true,n:'オフライン',sub:'通信なし',desc:'通信をいっさいしない。お隣さんはこの端末の中の家族だけ。遊びの中身は同じ。',net:false,herdFood:true,batch:true,carry:10,scaleRaid:true,rest:true,keepOne:true,regen:true,floor:3,lowBoost:true,pals:true,turf:true}};
 let M=MODES.offline;
 const saveKey=()=>SAVE_KEY+'_fable';// オンラインとオフラインは同じ記録を使う
 const NG_NAME=/(https?:|www\.|\.com|\.jp|\.net|[<>&"'`\\])/i;
@@ -266,7 +267,16 @@ const me=()=>fams[0];
 
 // ---------- メッセージ ----------
 const hintEl=document.getElementById('hint');let hintT=0;
-function msg(t,bad){hintEl.textContent=t;hintEl.className='on'+(bad?' go':'');hintT=3.6}
+// ---------- 調整用のログ：出来事を1行ずつ残し、一時停止メニューの下からコピーできる（通信なし・セーブとは別枠） ----------
+const LOG_KEY='nonbiri_maigo_log',LOG_MAX=600;let LOG=[],logDirty=false;
+try{LOG=JSON.parse(localStorage.getItem(LOG_KEY)||'[]')||[]}catch(e){LOG=[]}
+function lg(t){const d=new Date(),z=n=>String(n).padStart(2,'0');LOG.push(z(d.getHours())+':'+z(d.getMinutes())+':'+z(d.getSeconds())+' '+t);if(LOG.length>LOG_MAX)LOG.splice(0,LOG.length-LOG_MAX);logDirty=true}
+function logSave(){if(!logDirty)return;logDirty=false;try{localStorage.setItem(LOG_KEY,JSON.stringify(LOG))}catch(e){}}
+function logSum(){if(!S||!P)return'';const f=me(),c={};for(const e of enemies){const k=e.d.n;c[k]=(c[k]||0)+1}
+ return '村'+devNum()+' Lv'+devStage()+(S.fallen?' 陥落中':'')+' '+(S.gen||1)+'代 治安'+chian+' 敵'+enemies.length+'['+Object.keys(c).map(k=>k+c[k]).join(' ')+'] 根城'+S.dens.length+' 占拠'+S.sq.filter(q=>!q.hold).length+' なわばり'+S.sq.filter(q=>q.hold).length+' 乗取'+fams.filter(x=>x.taken).length+' 中継取られ'+RELAYS.filter(r=>r.taken).length+' 家族'+fams.length+' 助っ人'+pal.helpers+' 草食'+(pal.mobF||0)+' 番犬'+dogs.length+' 家段'+f.stage+' 子'+f.kids+'/'+capOf(f.stage)+' 散歩'+f.walk+' 食'+S.food+' 材'+S.mat+' 貯蔵'+S.stock+' HP'+Math.round(P.hp)+' 襲撃まで'+Math.round(T.raid)+' 占拠まで'+Math.round(T.sq)+' 行列まで'+Math.round(T.parade)+' ヌシまで'+Math.round(T.boss)}
+function logText(){return ['のんびり迷子 ログ（'+BUILD+'・'+(M.net?'通信あり':'通信なし')+'）','画面 '+W+'x'+H+'　'+navigator.userAgent.slice(0,90),'今: '+logSum(),'----',...LOG].join('\n')}
+async function logCopy(){const t=logText();try{await navigator.clipboard.writeText(t);return true}catch(e){try{const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();return ok}catch(e2){return false}}}
+function msg(t,bad){lg((bad?'! ':'・')+t);hintEl.textContent=t;hintEl.className='on'+(bad?' go':'');hintT=3.6}
 // ---------- 世界づくり ----------
 function okSpot(x,y,minLot,minEach,list){
  if(x<6||y<6||x>MAP-6||y>MAP-6)return false;
@@ -320,6 +330,7 @@ function startWorld(){
  for(let i=0;i<S.ownLost;i++)spawnLost(0,true);
  for(let i=0;i<2;i++)spawnNpcLost();
  updateZukan();
+ lg('== 開始 '+logSum()+' ==');
  buildScene();cam.tx=P.x-C;cam.tz=P.y-C;
 }
 
@@ -327,7 +338,7 @@ function startWorld(){
 function savePayload(){S.dogs=dogs.map(d=>d.hp);if(T.boss!==undefined)S.bossT=T.boss>9000?480:Math.round(T.boss);return{S,fams,markers:markers.map(m=>({x:m.x,y:m.y,n:m.n})),relays:RELAYS.map(r=>r.list.map(e=>({fam:e.fam,own:e.own,left:Math.max(1,e.t-time)})))}}
 function save(){if(!S)return;try{localStorage.setItem(saveKey(M.id),JSON.stringify(savePayload()))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(saveKey(M.id))||'null');if(!d||!d.S||!d.fams)return false;S=d.S;fams=d.fams;markers=d.markers||[];(d.relays||[]).forEach((l,i)=>{if(RELAYS[i])RELAYS[i].list=l.map(e=>({fam:e.fam,own:e.own,t:time+e.left}))});startWorld();return true}catch(e){return false}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save();cloudPut(true)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){logSave();save();cloudPut(true)}});
 
 // ---------- 版の切り替え ----------
 // 'test'＝友人テスト用の大盛り（オンラインでは、家の名前でセーブを預けて、名前を入れると受け取れる）
@@ -376,7 +387,7 @@ async function netSync(force){if(!M.net||NET.busy||!S)return;NET.busy=true;NET.s
    const n=applyNeighbors(rows);NET.status='つながっています。カード '+rows.length+'枚、お隣さん '+n+'軒（◆がほかのプレイヤーの家）'}}
  catch(e){NET.status='つながっていません（'+String(e.message||e).slice(0,60)+'）'}
  NET.busy=false;netNote()}
-function netNote(){const el=document.getElementById('netNote');if(el)el.textContent=M.net?'お隣さん：'+NET.status+(BUILD==='test'?'　／　セーブ：'+NET.cloud:''):'ミュート（通信なし）'}
+function netNote(){const el=document.getElementById('netNote');if(el)el.textContent=M.net?'お隣さん：'+NET.status+(BUILD==='test'?'　／　セーブ：'+NET.cloud:''):'オフライン（通信なし）'}
 // ---------- テスト用：セーブを家の名前で預ける・受け取る（BUILD==='test' のときだけ） ----------
 const saveDocId=name=>'n_'+[...name].map(c=>c.codePointAt(0).toString(16)).join('-');
 async function cloudPut(keep){if(BUILD!=='test'||!M.net||!S||!me())return;
@@ -403,13 +414,13 @@ function spawnEnemy(type,mode,tgt,pt){const d=EN[type];pt=pt||edgePoint();const 
 function raidTarget(){if(S.stock>0&&Math.random()<Math.min(.6,S.stock/40))return{kind:'store'};const ok=fams.map((f,i)=>i).filter(i=>!fams[i].taken&&!fams[i].carry);if(!ok.length)return{kind:'store'};return{kind:'house',fi:ok.includes(0)&&Math.random()<.4?0:pick(ok)}}
 function tgtPos(t){return t.kind==='store'?STORE:famPos(fams[t.fi])}
 function tgtName(t){return t.kind==='store'?'貯蔵庫':(t.fi===0?'うちの家':fams[t.fi].name+'家')}
-function startRaid(){
+function startRaid(){lg('襲撃発生 段'+me().stage+' 治安'+chian);
  let n,pool;if(M.scaleRaid){const st=me().stage;n=1;pool=st<=2?['wolf']:st<=4?['wolf','wolf','leo']:st<=6?['wolf','leo','lion']:['wolf','leo','bear','lion']}else{n=1+(chian<30?1:0);pool=chian<40?['wolf','wolf','leo','bear','lion']:['wolf','leo','leo','bear','lion','lion']}
  const t=raidTarget();let names=[];
  for(let i=0;i<n;i++){let ty=pick(pool);if(ty==='bear'&&Math.random()>.1)ty='wolf';spawnEnemy(ty,'go',t);names.push(EN[ty].n)}
  warn(names.join('と')+'が'+tgtName(t)+'に向かっている！');
 }
-let warnT=0;function warn(t,tag){const w=document.getElementById('evCmp');w.innerHTML='<b>'+(tag||'襲撃')+'</b> '+esc(t);w.style.display='flex';warnT=6;document.getElementById('status').classList.add('flash');layout()}
+let warnT=0;function warn(t,tag){lg('【'+(tag||'襲撃')+'】'+t);const w=document.getElementById('evCmp');w.innerHTML='<b>'+(tag||'襲撃')+'</b> '+esc(t);w.style.display='flex';warnT=6;document.getElementById('status').classList.add('flash');layout()}
 
 // ---------- 治安 ----------
 function ownLoss(){S.lossStreak=(S.lossStreak||0)+1;if(M.rest&&S.lossStreak>=2){S.lossStreak=0;T.raid+=240;T.raidMax=T.raid;msg('続けてやられた…しばらく襲撃はお休みみたい')}}
@@ -453,8 +464,8 @@ function tierStep(){const lv=threat();if(S.tier===undefined)S.tier=lv;if(lv>S.ti
  if(lv<2)T.sq=Math.max(T.sq,40);if(lv<3)T.raid=Math.max(T.raid,60);if(lv<4)T.parade=Math.max(T.parade,120);if(lv<5)T.boss=Math.max(T.boss,240);return lv}
 const devNum=()=>Math.ceil(S.dev||0);
 const devStage=()=>{let n=1;for(const t of DEV.stage)if((S.dev||0)>=t)n++;return n};
-function devAdd(n){if(!n)return;S.dev=(S.dev||0)+n;if(S.dev>(S.devMax||0))S.devMax=S.dev;if(!S.armed&&S.dev>=DEV.arm)S.armed=true;if(S.dev>DEV.low+4)S.lowW=0}
-function devLose(n){if(!n||!S.wolves||S.fallen||!S.armed||!(S.dev>0))return;S.dev=Math.max(0,S.dev-n);
+function devAdd(n){if(!n)return;S.dev=(S.dev||0)+n;lg('村+'+n+'→'+Math.round(S.dev*10)/10);if(S.dev>(S.devMax||0))S.devMax=S.dev;if(!S.armed&&S.dev>=DEV.arm)S.armed=true;if(S.dev>DEV.low+4)S.lowW=0}
+function devLose(n){if(!n||!S.wolves||S.fallen||!S.armed||!(S.dev>0))return;S.dev=Math.max(0,S.dev-n);lg('村-'+n+'→'+Math.round(S.dev*10)/10);
  if(S.dev<=0){fallDue=true;return}
  if(S.dev<=DEV.low&&!S.lowW){S.lowW=1;warn('村の発展が残りわずか（'+devNum()+'）。0になると、村がオオカミに落とされる','村');const c=fams.filter((f,i)=>i>0&&!f.taken);if(c.length)speak(pick(c),'low')}}
 // 村が落ちる：よその家族は去り、すべての土地がオオカミのなわばりになる。倒れると、家を背負って出直し
@@ -625,21 +636,22 @@ function cutLine(e,rad){const car=lost.filter(l=>l.state==='follow');const k=car
 function openOv(id){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));document.getElementById(id).classList.add('on');overlay=id;joy={on:false,id:null,ox:0,oy:0,dx:0,dy:0};knob.style.transform=''}
 function closeOv(){document.querySelectorAll('.screen').forEach(o=>o.classList.remove('on'));overlay=null;save()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeOv));
-function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE'+(M.net?'':' ・ ミュート');netNote();document.getElementById('bNet').style.display=M.net?'':'none';openOv('ovPause');requestAnimationFrame(drawMini)}
+function openPause(){if(!S)return;document.getElementById('pauseMode').textContent='PAUSE'+(M.net?'':' ・ 通信なし');netNote();document.getElementById('logRow').style.display=BUILD==='test'?'':'none';document.getElementById('bNet').style.display=M.net?'':'none';openOv('ovPause');requestAnimationFrame(drawMini)}
 document.getElementById('btnMenu').addEventListener('click',openPause);
 document.getElementById('tDis').addEventListener('pointerdown',e=>{e.preventDefault();disband()});
 document.getElementById('bHelp').addEventListener('click',()=>openOv('ovHelp'));
 document.getElementById('bZukan').addEventListener('click',()=>openZukan());
 document.getElementById('bView').addEventListener('click',e=>{cam.view=cam.view==='3d'?'2d':'3d';e.target.textContent=cam.view==='3d'?'視点：3D':'視点：真上'});
 document.getElementById('bZi').addEventListener('click',()=>zoom(1/1.2));document.getElementById('bZo').addEventListener('click',()=>zoom(1.2));
-document.getElementById('bTitle').addEventListener('click',()=>{save();showTitle()});
+document.getElementById('bTitle').addEventListener('click',()=>{save();logSave();showTitle()});
+document.getElementById('bLog').addEventListener('click',async e=>{e.preventDefault();const a=e.currentTarget;logSave();const ok=await logCopy();a.textContent=ok?'コピーしました（'+LOG.length+'行）。チャットに貼り付けてください':'コピーできませんでした';setTimeout(()=>{a.textContent='調整用ログをコピー'},4000)});
 document.getElementById('bNet').addEventListener('click',()=>{document.getElementById('netNote').textContent='お隣さん：つないでいます…';netSync(true);cloudPut()});
 document.getElementById('vitals').addEventListener('click',e=>{const v=e.currentTarget,on=v.getAttribute('aria-expanded')!=='true';v.setAttribute('aria-expanded',on);document.getElementById('vtMore').hidden=!on;hud()});
 function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){return false}}
 function showTitle(){S=null;P=null;labEnd();miniS.style.display='none';document.getElementById('tDis').style.display='none';
  const c=document.getElementById('setupCard');
- c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><p>遊び方を選んでください。遊びの中身と進み具合は、どちらも同じです。</p><div class="modes">'+
-  Object.values(MODES).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+'</em><span>'+m.desc+'</span></button>').join('')+'</div>'+
+ c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1><div class="modes">'+
+  Object.values(MODES).filter(m=>!m.hide).map(m=>'<button class="mode" data-m="'+m.id+'"><b>'+m.n+'</b><em>'+m.sub+'</em><span>'+m.desc+'</span></button>').join('')+'</div>'+
   (BUILD==='test'?'<h3>テスト用：名前でセーブを受け取る</h3><div class="row"><input id="rName" type="text" maxlength="6" autocomplete="off" placeholder="家の名前" style="flex:1;width:auto"><button class="btn sub" id="bRecv">受け取る</button></div><p class="note" id="rNote">「ゲームスタート」で遊ぶと、5分おきと画面を閉じたときに、家の名前でセーブを預けます。別の端末でその名前を入れると、続きから遊べます（この端末の記録は置き換わります）。同じ名前の人がいると上書きされます。</p>':'');
  const br=c.querySelector('#bRecv');if(br)br.onclick=async()=>{const note=c.querySelector('#rNote'),nm=cleanName(c.querySelector('#rName').value);if(!nm){note.textContent='家の名前を1〜6文字で入れてください';return}note.textContent='受け取っています…';let err;try{err=await cloudGet(nm)}catch(e){err='つながりませんでした（'+String(e.message||e).slice(0,40)+'）'}if(err){note.textContent=err;return}M=MODES.online;if(load()){closeOv();msg('「'+nm+'」のセーブを受け取りました');netSync()}else note.textContent='セーブを開けませんでした'};
  c.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{M=MODES[b.dataset.m];showSetup(hasSaveFor(M.id))});
@@ -648,7 +660,7 @@ function swatch(sp,c){return '<span class="sw" style="background:'+vCss(sp,c)+'"
 let setupSel={sp:'inu',col:0,name:FAMNAMES[0],pers:0};
 function showSetup(hasSave,ask){
  const c=document.getElementById('setupCard');
- c.innerHTML='<p class="eyebrow">'+(M.net?'':'ミュート ・ ')+M.sub+'</p><h2>'+(hasSave?'つづきから遊べます':'家族をつくる')+'</h2>'+
+ c.innerHTML='<p class="eyebrow">'+M.sub+'</p><h2>'+(hasSave?'つづきから遊べます':'家族をつくる')+'</h2>'+
  (hasSave?'<div class="row"><button class="btn" id="bCont">つづきから</button></div><p class="note">下で選び直して「はじめから」にすると、このモードの記録は消えます。</p>':'')+
  '<h3>どうぶつ</h3><div class="grid">'+SPECIES.map(s=>'<button class="opt'+(s.id===setupSel.sp?' on':'')+'" data-sp="'+s.id+'">'+s.n+'</button>').join('')+'</div>'+
  '<h3>いろ</h3><div class="grid">'+[0,1,2,3,4,5,6].map(i=>'<button class="opt'+(i===setupSel.col?' on':'')+'" data-col="'+i+'">'+swatch(setupSel.sp,i)+esc(vName(setupSel.sp,i))+'</button>').join('')+'</div>'+
@@ -664,7 +676,7 @@ function showSetup(hasSave,ask){
  c.querySelector('#bStart').onclick=()=>{const nm=cleanName(setupSel.name);if(!nm){msg('名前を1〜6文字で入れてください（記号やURLは使えません）',1);return}setupSel.name=nm;if(hasSave&&!ask){showSetup(hasSave,true);return}newGame(setupSel.sp,setupSel.col,nm);closeOv();introHint();netSync()};
  const bn=c.querySelector('#bNo');if(bn)bn.onclick=()=>showSetup(hasSave);
  const bb=c.querySelector('#bBack');if(bb)bb.onclick=showTitle;
- const bc=c.querySelector('#bCont');if(bc)bc.onclick=()=>{if(load()){closeOv();msg('おかえりなさい'+(M.net?'':'（ミュート）'));netSync()}};
+ const bc=c.querySelector('#bCont');if(bc)bc.onclick=()=>{if(load()){closeOv();msg('おかえりなさい');netSync()}};
  openOv('ovSetup');
 }
 function introHint(){msg(me().carry?'まずは、家を建てる場所を決めよう。空き地（輪のある所）の上で緑のボタン':'目的は、家族を増やしておうちを育てること。迷子を見つけたら、その家か中継地点へ届けよう')}
@@ -913,7 +925,8 @@ function update(dt){
  if(S.wolves&&thr>=2&&amb.length<want&&Math.random()<dt*.025)spawnEnemy('wolf','roam',null,{x:pick([8,MAP-8]),y:rnd(10,MAP-10)});
  if(amb.length>want){const e=amb.find(x=>x.mode==='roam');if(e)e.mode='leave'}
  zkTick-=dt;if(zkTick<=0){zkTick=.5;updateZukan()}
- T.save-=dt;if(T.save<=0){T.save=5;save()}
+ T.save-=dt;if(T.save<=0){T.save=5;save();logSave()}
+ T.logm=(T.logm===undefined?60:T.logm)-dt;if(T.logm<=0){T.logm=60;lg('— '+logSum())}
  if(BUILD==='test'&&M.net){T.cloud=(T.cloud===undefined?20:T.cloud)-dt;if(T.cloud<=0){T.cloud=300;cloudPut()}}
 }
 
