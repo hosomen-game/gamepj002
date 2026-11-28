@@ -172,7 +172,8 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 ・<b>襲撃</b>：オオカミ・ヒョウ・クマ・ライオンが家や貯蔵庫を狙う。倒すか、マップの端まで誘導すると帰っていく。地面に出る帯が突進の通り道<br>
 ・<b>スパイ</b>（ネズミ）がいると治安が下がる。背後から近づいて捕まえる<br>
 ・<b>がれき</b>を片付ける、よその家を<b>修理</b>すると治安アップ。食べきれない食料は中央の<b>貯蔵庫</b>に寄付<br>
-・敵に負けると家の別の子に交代。倒れた場所の敵を追い払うと救出できる<br>
+・敵に負けると家の別の子に交代。倒れた場所の敵を追い払ってふれると、その場でついてくる<br>
+・<b>中継地点</b>に預けた子は、もう一度行って緑のボタンを押すと連れて行ける<br>
 ・地図は一時停止中に見られる。道案内の矢印はない<br>・<b>仲間</b>：迷子と草食の群れは仲間になってついてくる。家の子は攻撃に加勢し、カモはアイテムの埋まった場所、ハリネズミはスパイ、カメは迷子の方角を教えてくれる。家や巣穴のそばで緑のボタンを押すと帰せる（家の子は、長く連れるほどお礼が増える）。「解散」（G）はその場で帰すがお礼は半分。敵の突進が列に当たると散らばる。右上に小地図が出る。<b>貯蔵庫</b>：寄付した食料が20たまるごとに、段階が一番低いよその家が1段階育つ（20秒に1軒まで）。村の家が育つほど、家は乗っ取られにくくなり、空き地の占拠にかかる時間も長くなる。<b>陣取り</b>：空き地は3段階で取られる（住みつく→占拠→根城）。根城になる前なら、そこのオオカミを倒せば止められる。オオカミの行列は着いたとたんに根城を作る。根城ができると、そこから近くの空き地と家へオオカミが出てくるので取られるのが速くなる。家も「襲いはじめた→傷んでいる→乗っ取り」の順に知らせが出て、駆けつけるとその家の子が加勢する。弱った家は乗っ取られ、家族は貯蔵庫に避難する（寄付した食料で養う）。根城は親分と子分を全部倒すと空き地に戻り、乗っ取られた家は見張りを倒すと取り返せる。占拠した場所のオオカミは逃げずに戦い続ける。空き地に見張り台（材料6）を建てると、根城にされない。中継地点は預けた子が2匹以上いれば取られない。<b>大行列とコロシアム</b>：行列の3回に1回は、大オオカミが率いる大行列。行列のだれかに触れると子分が散って、その場で大オオカミとの一騎打ちになる。連れている仲間は輪になって応援し、多いほど攻撃が強くなる。勝つと、散った子分のうち2〜3匹が番犬になる。倒れるか輪から離れると負けで、観客は散らばり、大行列はまた進む。触れずに通すと、着いた空き地がすぐ根城になる。<b>番犬</b>：近くの敵に自分から噛みつく。体力5で回復せず、0になると森へ帰る。連れている間は草食が仲間にならず、家の歓迎もない。ときどき<b>オオカミの行列</b>が通り、近づくと仲間を引き抜かれる。親分を倒すと、捕まっていた子を助けられる</p>
 <p class="note">ゴースト（半透明の動物）はこの端末の中だけで動いています。通信ありのときは、◆の付いた家がほかの人の家です。進み具合はこのブラウザに保存されます。</p>
 <div class="row"><button class="btn" data-close>とじる</button></div>
@@ -614,7 +615,10 @@ function findCtx(){
  if(!P||!P.alive)return null;
  if(M.pals){const car=lost.filter(l=>l.state==='follow'&&!l.own);
   for(let i=1;i<fams.length;i++){const mine=car.filter(l=>l.fam===i);if(mine.length&&!fams[i].taken&&dist(P,famPos(fams[i]))<7)return{l:fams[i].name+'家に帰す',f:()=>returnKids(i,mine)}}
-  if(car.length)for(const r of RELAYS)if(!r.taken&&dist(P,r)<5)return{l:'預ける',f:()=>{for(const l of car){r.list.push({fam:l.fam,own:false,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1)}S.food+=car.length;msg('中継地点に'+car.length+'匹預けた。お礼に食料'+car.length+'（なつき分はなし）')}};
+  const fresh=car.filter(l=>!l.dep);
+  if(fresh.length)for(const r of RELAYS)if(!r.taken&&dist(P,r)<5)return{l:'預ける',f:()=>{const c2=lost.filter(l=>l.state==='follow'&&!l.own),n=c2.filter(l=>!l.dep).length;if(!c2.length)return;for(const l of c2){r.list.push({fam:l.fam,own:false,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1)}S.food+=n;msg('中継地点に'+c2.length+'匹預けた。お礼に食料'+n+'（なつき分はなし）')}};
+  for(const r of RELAYS)if(!r.taken&&r.list.length&&dist(P,r)<5)return{l:'連れて行く',f:()=>{const n=Math.min(r.list.length,Math.max(0,M.carry-lost.filter(l=>l.state==='follow').length));if(!n){msg(r.list.length?'これ以上は連れて行けない':'ここには誰もいない');return}
+   for(const e of r.list.splice(0,n))lost.push({fam:e.fam,own:!!e.own,x:r.x+rnd(-1,1),y:r.y+1.5,state:'follow',ang:0,t:0,life:e.own?300:240,ft:0,dep:1});msg('中継地点から'+n+'匹を連れ出した。家まで送ろう')}};
   const fm=mobs.filter(m=>m.state==='follow');if(fm.length)for(const b of burrows){const mine=fm.filter(m=>m.kind===b.kind);if(mine.length&&dist(P,b)<7)return{l:'巣穴に帰す',f:()=>returnMobs(b,mine)}}}
  if(M.turf){for(let i=0;i<RELAYS.length;i++){const r=RELAYS[i];if(r.taken&&dist(P,r)<6)return{l:'取り返す',f:()=>{if(!r.taken)return;if(enemies.some(e=>e.mode!=='leave'&&e.hp>0&&dist(e,r)<16)){msg('近くの敵を追い払うと、中継地点を取り返せる');return}r.taken=false;S.rTaken[i]=0;devAdd(2);S.bonus=Math.min(30,S.bonus+3);msg('中継地点を取り返した！')}}}
   for(const li of emptyLots())if(dist(P,LOTS[li])<5)return{l:'見張り台（材料'+COST.fort+'）',f:()=>{if(S.mat<COST.fort){msg('材料が'+COST.fort+'つ要る（今 '+S.mat+'）');return}S.mat-=COST.fort;devAdd(2);S.forts.push(li);msg('見張り台を建てた。ここは根城にされない。治安アップ')}}}
@@ -799,10 +803,10 @@ function update(dt){
  if(P.alive){for(const l of carried){const fm=fams[l.fam];if(!lost.includes(l))continue;
    if(M.pals&&!l.own)continue;
    if(dist(P,famPos(fm))<6&&!fm.taken&&!fm.carry){fm.kids++;lost.splice(lost.indexOf(l),1);if(l.own){S.ownLost--;msg('おかえり！ うちの子が帰ってきた')}else{let food=1,bt='';if(M.batch){batchN=time-batchT<2.5?batchN+1:1;batchT=time;if(batchN>=3){food=2;bt='　まとめて届けた×2！'}else if(batchN===2){food=Math.random()<.5?2:1;bt='　まとめて届けた×1.5！'}}S.food+=food;const m=Math.random()<.6?1:0;S.mat+=m;S.bonus=Math.min(30,S.bonus+1);msg(fm.name+'家に届けた！ お礼に食料'+food+(m?'・材料1':'')+bt)}continue}
-   if(l.ft>2)for(const r of RELAYS)if(!r.taken&&dist(P,r)<4.5){r.list.push({fam:l.fam,own:l.own,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1);if(!l.own){S.food+=1}msg('中継地点に預けた（ほかの人が運んでくれる）');break}}}
+   if(l.ft>2&&!l.dep)for(const r of RELAYS)if(!r.taken&&dist(P,r)<4.5){r.list.push({fam:l.fam,own:l.own,t:time+rnd(30,80)});lost.splice(lost.indexOf(l),1);if(!l.own){S.food+=1}msg('中継地点に預けた（ほかの人が運んでくれる）');break}}}
  for(const r of RELAYS)for(let i=r.list.length-1;i>=0;i--){const e=r.list[i];if(time>=e.t){fams[e.fam].kids++;if(e.own){S.ownLost--;msg('中継地点から、うちの子が帰ってきた！')}r.list.splice(i,1)}}
  // 倒れた場所の救出
- for(let i=markers.length-1;i>=0;i--){const m=markers[i];if(P.alive&&dist(P,m)<2.2&&!enemies.some(e=>!e.d.boss&&dist(e,m)<18)){for(let k=0;k<m.n;k++){S.ownLost++;spawnLost(0,true,clamp(m.x+rnd(-12,12),6,MAP-6),clamp(m.y+rnd(-12,12),6,MAP-6))}markers.splice(i,1);msg('救出成功！ 散らばった子を集めて家に連れて帰ろう')}}
+ for(let i=markers.length-1;i>=0;i--){const m=markers[i];if(P.alive&&dist(P,m)<2.2&&!enemies.some(e=>!e.d.boss&&dist(e,m)<18)){for(let k=0;k<m.n;k++){S.ownLost++;lost.push({fam:0,own:true,x:m.x+rnd(-1,1),y:m.y+rnd(-1,1),state:'follow',ang:0,t:0,life:300,ft:0})}markers.splice(i,1);msg('救出成功！ '+m.n+'匹がついてきた。家に連れて帰ろう')}}
  // スパイ
  for(let i=spies.length-1;i>=0;i--){const s=spies[i];s.t-=dt;s.life-=dt;
   if(s.life<=0){spies.splice(i,1);continue}
