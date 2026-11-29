@@ -170,7 +170,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 <p>迷子を帰す・家を育てる・オオカミを追い払うと<b>村の発展</b>が増え（上限100）、中央の貯蔵庫が育つ。村の発展が15に届いてからは、根城や乗っ取られた家があるあいだ、少しずつ減る。<b>0になると村が落ち</b>、すべての土地がオオカミのなわばりになる。<b>育つほど相手が増える</b>（数も、Lv3で2倍・Lv4で3倍・Lv5で4倍になる。体力は変わらない）：貯蔵庫Lv1は何も出ない、Lv2で空き地にオオカミが住みつく（Lvが上がると、ヒョウ・ライオン・クマが住みつきに来ることもある。強い相手ほど、倒し切ったときに村が育つ）、Lv3で家への襲撃、Lv4で行列、Lv5でヌシのクマ。削られてLvが下がれば、相手も減る。0のまま倒れると、家を背負って1区画目から出直し（名前・図鑑・最高記録は残る）。草食の仲間も少しだけ戦えるが、こちらが攻撃を受けると1匹逃げる。</p>
 <h3>オオカミの作戦</h3>
 <p>オオカミの目的は村の制圧。①マップの端から<b>先遣隊</b>が入り、空き地を足場（根城）にする。②根城から、近い空き地・見張り台・家へ<b>班</b>を出して広げる。③なわばり（根城・乗っ取った家・取った中継地点）が3つになると、<b>貯蔵庫へ総攻撃</b>。居座られると、村の発展が削られ続ける。足場をつぶす、伸びてくる班を途中で止める、が守り方。</p>
-<p><b>危険度</b>（小地図の下、0〜100）：オオカミから見た、この村の手ごわさ。根城を速く落とすほど大きく上がり（15秒以内+12、30秒以内+8、60秒以内+5）、着く前に倒しても上がる。家を取られる、倒れる、根城を残すと下がる。上がるほど、次が来るまでの間が縮む（0で約60秒、25で約20秒、40で約5秒）。<b>50を超えると、途切れずに送り込んでくる</b>。同時に来る班の数と頭数も、危険度で増える。相手の種類は村の発展（貯蔵庫のLv）で決まる。</p>
+<p><b>危険度</b>（小地図の下、0〜100）：オオカミから見た、この村の手ごわさ。根城を速く落とすほど大きく上がり（15秒以内+12、30秒以内+8、60秒以内+5）、着く前に倒しても上がる。家を取られる、倒れる、根城を残すと下がる。上がるほど、次が来るまでの間が縮む（0で約40秒、25で約14秒、40で約4秒）。<b>50を超えると、途切れずに送り込んでくる</b>。同時に来る班の数と頭数も、危険度で増える。相手の種類は村の発展（貯蔵庫のLv）で決まる。</p>
 <h3>鬼モード</h3>
 <p>危険度が100になると始まる。ヒョウ・ライオン・クマの群れが来る。群れを4つ倒すとヌシのクマが現れ、倒すと2匹めが来る。2匹とも倒せば勝ち（危険度は45に戻る）。村の発展が、始まったときより30下がると負けで、鬼は引いていく（危険度は25に戻る）。</p>
 <h3>やること</h3>
@@ -458,11 +458,12 @@ function packPick(){const lv=threat(),r=Math.random();if(S.oniOn)return r<.1?'wo
 const packName=ld=>ld.pack&&ld.pack!=='wolf'?EN[ld.pack].n+'の群れ':'オオカミの行列';
 function startParade(){S.parN=(S.parN||0)+1;const big=S.parN%3===0&&!S.oniOn;const tk=RELAYS.filter(r=>r.taken),a=M.turf&&tk.length?(r=>({x:r.x,y:r.y}))(pick(tk)):edgePoint(),id=++parId;let b={x:MAP-a.x,y:MAP-a.y};if(a.x>0&&a.x<MAP&&a.y>0&&a.y<MAP)b=edgePoint();
  const pk=big&&!S.oniOn?'wolf':packPick(),ld=spawnEnemy(big?'big':pk==='wolf'?'oyabun':pk,'parade',null,a);ld.pack=pk;ld.big=big;ld.lead=true;ld.par=id;ld.px=b.x;ld.py=b.y;ld.amb=false;
- {const used=enemies.filter(e=>e.lead&&e.denLot!=null&&e!==ld&&e.mode!=='leave').map(e=>e.denLot),el=emptyLots().filter(i=>!used.includes(i));if(M.turf&&el.length&&S.dens.length+S.sq.filter(q=>!q.hold).length+used.length<ZDEN[zl()]){ld.denLot=el.reduce((m,i)=>dist(LOTS[i],a)<dist(LOTS[m],a)?i:m,el[0]);ld.px=LOTS[ld.denLot].x;ld.py=LOTS[ld.denLot].y}}
+ {const used=enemies.filter(e=>e.lead&&e.denLot!=null&&e!==ld&&e.hx===undefined&&e.mode!=='leave').map(e=>e.denLot),el=emptyLots().filter(i=>!used.includes(i));if(M.turf&&el.length&&S.dens.length+S.sq.filter(q=>!q.hold).length+used.length<ZDEN[zl()]){ld.denLot=el.reduce((m,i)=>dist(LOTS[i],a)<dist(LOTS[m],a)?i:m,el[0]);ld.px=LOTS[ld.denLot].x;ld.py=LOTS[ld.denLot].y}
+  else{const rl=RELAYS.filter(r=>!r.taken);if(rl.length){const r=rl.reduce((m,x)=>dist(x,a)<dist(m,a)?x:m,rl[0]);ld.px=r.x;ld.py=r.y;ld.relay=1}}}
  let prev=ld;for(let k=0,n=big?ri(4,5):Math.max(1,mulN(1+PACKN[pk])-1);k<n;k++){const w=spawnEnemy(pk,'parade',null,{x:a.x,y:a.y});w.par=id;w.big=big;w.prev=prev;w.amb=false;prev=w}
  const cand=fams.map((f,i)=>i).filter(i=>i>0&&fams[i].kids>1);for(let k=0;k<ri(1,2)&&cand.length;k++){const fi=cand.splice(ri(0,cand.length-1),1)[0];fams[fi].kids--;lost.push({fam:fi,own:false,x:a.x,y:a.y,state:'captive',cap:id,ang:0,t:0,life:200,ft:0})}
  if(big){warn('オオカミの大行列が来た！ '+(ld.denLot!=null?lotName(ld.denLot)+'を狙っている。':'')+'行列に触れると子分が散って、大オオカミとの一騎打ち（コロシアム）になる','大行列');return}
- warn(ld.denLot!=null?'先遣隊（'+packName(ld)+'）が'+lotName(ld.denLot)+'を足場にしようとしている！ 着いたらすぐ根城になる。着く前に先頭を倒そう':packName(ld)+'が通る！ 仲間を引き抜かれないように','先遣隊')}
+ warn(ld.denLot!=null?'先遣隊（'+packName(ld)+'）が'+lotName(ld.denLot)+'を足場にしようとしている！ 着いたらすぐ根城になる。着く前に先頭を倒そう':packName(ld)+(ld.relay?'が中継地点を取りに向かっている！ 仲間を引き抜かれないように':'が通る！ 仲間を引き抜かれないように'),'先遣隊')}
 function endParade(ld,freed){if(ld.ended)return;ld.ended=true;const den=S.dens.some(d=>d.par===ld.par);
  const cap=lost.filter(l=>l.state==='captive'&&l.cap===ld.par);
  if(!den)for(const e of enemies)if(e.par===ld.par&&e!==ld){e.mode='leave';e.chase=null;e.as=null}
@@ -497,7 +498,7 @@ const threat=()=>S.fallen?1:devStage();
 // 種類は村の発展（貯蔵庫のLv）で決まり、班の数と頭数は「本気度」で決まる。本気度は、こちらが上手く対処するほど上がり、押されると下がる
 const ZSQ=[1,1,1,2,3,3],ZMUL=[1,1,1.5,1.5,2,2],ZDEN=[2,2,2,3,4,4];
 // 危険度＝オオカミから見た、この村の手ごわさ。根城を速く落とすほど上がる。上がるほど次が来るまでの間が縮み、50からは途切れずに来る。100で鬼モード
-const DNG={max:100,flood:50,cap:28,gapMax:60,gapMin:1.5};
+const DNG={max:100,flood:50,cap:28,gapMax:40,gapMin:1.5};
 const zl=()=>S.fallen?1:Math.max(1,Math.min(5,1+Math.floor((S.dng||0)/20)));
 const ZMSG=[,,'班の頭数が増える','2つの班が、別々の方向から同時に来る','3つの班が同時に来る','鬼モードが近い'];
 const dngGap=()=>{const d=S.dng||0;return d>=DNG.flood?DNG.gapMin:Math.max(4,DNG.gapMax*Math.pow(1-d/DNG.flood,1.5))};
@@ -641,10 +642,11 @@ function takeHouse(fi){const fm=fams[fi];if(fm.taken)return;devLose(6);dngAdd(-8
  if(fi===0){fm.patrol=0;msg('うちの家が乗っ取られた！ 家族は貯蔵庫に避難した。見張りのオオカミを倒して取り返そう',1)}else msg(fm.name+'家が乗っ取られた… 家族は貯蔵庫に避難した',1)}
 // 班の種類。クマは家や貯蔵庫へは向かわない（居座るだけ）
 const squadTy=()=>{const t=sqPick();return t==='bear'?'lion':t};
+const STOREMAX=2,storeN=()=>enemies.filter(e=>e.tgt&&e.tgt.kind==='store'&&e.mode!=='leave'&&e.hp>0).length;
 function dispatch(d){const z=zl(),thr=threat(),l=LOTS[d.lot];
  if(S.skipRaid){S.skipRaid=0;lg('派遣中止（スパイ）');msg('スパイを捕まえていたので、根城からの派遣が1回止まった');return}
  // ③総攻撃：なわばりが3つ以上、または鬼モード
- if((territory()>=3||S.oniOn)&&Math.random()<.5&&!enemies.some(e=>e.tgt&&e.tgt.kind==='store'&&e.mode!=='leave')){const names=[];for(let k=mulN(2);k>0;k--){const e=spawnEnemy(squadTy(),'go',{kind:'store'},{x:l.x+rnd(-1,1),y:l.y+rnd(-1,1)});e.siege=1;names.push(e.d.n)}
+ if((territory()>=3||S.oniOn)&&Math.random()<.5&&storeN()<STOREMAX){const names=[];for(let k=Math.min(mulN(2),STOREMAX-storeN());k>0;k--){const e=spawnEnemy(squadTy(),'go',{kind:'store'},{x:l.x+rnd(-1,1),y:l.y+rnd(-1,1)});e.siege=1;names.push(e.d.n)}
   warn('総攻撃！ '+lotName(d.lot)+'の根城から、'+names.length+'匹が貯蔵庫へ向かった。居座られると、村の発展が削られ続ける','総攻撃');return}
  // ②広げる：近い空き地・見張り台
  if(startSquat(d))return;
@@ -660,7 +662,7 @@ function opsStep(dt){if(!S.wolves||S.fallen||threat()<2||colo.on)return;const z=
    if(moving<ZSQ[z]&&occ+moving<ZDEN[z]&&emptyLots().length&&(!flood||Math.random()<.25)){const n=flood?1:Math.max(1,Math.min(ZSQ[z]-moving,ZDEN[z]-occ-moving));for(let k=0;k<n;k++)startParade()}
    // 途切れずに来るとき：端から小さな班が、空き地・見張り台・家・貯蔵庫へ
    else if(flood){if(!startSquat(null,true)){const thr=threat(),a=edgePoint();
-     if(territory()>=3&&Math.random()<.3){const e=spawnEnemy(squadTy(),'go',{kind:'store'},a);e.siege=1}
+     if(territory()>=3&&Math.random()<.3&&storeN()<STOREMAX){const e=spawnEnemy(squadTy(),'go',{kind:'store'},a);e.siege=1}
      else if(thr>=3){let c=[];fams.forEach((f,i)=>{if(!f.taken&&!f.carry)c.push(i)});if(c.length){const fi=c.reduce((m,i)=>fams[i].stage<fams[m].stage?i:m,pick(c));for(let k=mulN(1);k>0;k--)spawnEnemy(squadTy(),'go',{kind:'house',fi},{x:a.x+rnd(-1,1),y:a.y+rnd(-1,1)}).siege=1}}}}}}
  // ②③根城からの派遣。危険度が高いほど間が縮む
  for(const d of S.dens){d.age=(d.age||0)+dt;d.t=(d.t===undefined?50:d.t)-dt;if(d.t<=0){d.t=rnd(55,85)*Math.max(.15,1-(S.dng||0)/60);if(enemies.length<DNG.cap)dispatch(d)}}}
@@ -834,7 +836,7 @@ function hurtPlayer(d){if(!P.alive||P.inv>0)return;P.hp-=d;P.inv=.6;shake=.25;
   else if(f.walk>0){f.walk--;f.rest.push(REST);msg('うちの子が1匹、家に帰って休む（'+REST+'秒）',1)}}
  if(P.hp<=0)down()}
 function down(){
- const f=me();P.alive=false;dngAdd(-10,'倒れた');
+ const f=me();P.alive=false;dngAdd(-5,'倒れた');
  if(S.fallen&&(f.taken||f.carry)){respawnT=3;rebirthDue=true;msg('倒れてしまった… 村はもう無い。家を背負って出直そう',1);return}
  const faint=M.keepOne&&f.kids-f.walk<=1,mn=(faint?0:1)+f.walk;if(mn>0)markers.push({x:P.x,y:P.y,n:mn});f.kids-=f.walk;f.walk=0;
  for(const l of lost)if(l.state==='follow'){l.state='wander';l.x=P.x+rnd(-3,3);l.y=P.y+rnd(-3,3)}
