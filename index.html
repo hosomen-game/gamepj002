@@ -659,7 +659,9 @@ function opsStep(dt){if(!S.wolves||S.fallen||threat()<2||colo.on)return;const z=
   const moving=enemies.filter(e=>e.lead&&e.par&&e.hx===undefined&&e.mode!=='leave').length,occ=S.dens.length+S.sq.filter(q=>!q.hold).length;
   if(enemies.length<DNG.cap){
    // ①先遣隊：端から群れで入って足場を作る（同時に出せる数は危険度で増える）
-   if(moving<ZSQ[z]&&occ+moving<ZDEN[z]&&emptyLots().length&&(!flood||Math.random()<.25)){const n=flood?1:Math.max(1,Math.min(ZSQ[z]-moving,ZDEN[z]-occ-moving));for(let k=0;k<n;k++)startParade()}
+   if(moving<ZSQ[z]&&occ+moving<ZDEN[z]&&(!flood||Math.random()<.25)){const n=flood?1:Math.max(1,Math.min(ZSQ[z]-moving,ZDEN[z]-occ-moving));
+    // 空き地が1つも無い（全部に見張り台）ときは、見張り台を壊す班か、中継地点を取る行列を出す
+    for(let k=0;k<n;k++){if(emptyLots().length||Math.random()<.35||!startSquat(null,true))startParade()}}
    // 途切れずに来るとき：端から小さな班が、空き地・見張り台・家・貯蔵庫へ
    else if(flood){if(!startSquat(null,true)){const thr=threat(),a=edgePoint();
      if(territory()>=3&&Math.random()<.3&&storeN()<STOREMAX){const e=spawnEnemy(squadTy(),'go',{kind:'store'},a);e.siege=1}
