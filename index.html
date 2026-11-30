@@ -32,6 +32,10 @@ button:focus-visible{outline:2px solid var(--moss);outline-offset:2px}
 .lab.bare{background:none;border:0;padding:0;font-weight:700;text-shadow:0 1px 2px #000,0 0 3px #000}
 .lab.bare i{width:46px;height:6px;border:1px solid rgba(0,0,0,.6);background-clip:content-box}
 /* 上のステータス（Anymalの #vitals） */
+#jara{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 8px);width:min(460px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 8px;text-align:left;backdrop-filter:blur(6px);font-size:12px;z-index:5}
+.jh{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}.jh span{margin-left:auto;font-weight:700}
+.jc{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:5px;min-height:34px}
+.jt{height:34px;border-radius:7px;border:1px solid rgba(0,0,0,.35);font:700 12px/1 inherit;padding:0;touch-action:manipulation}.jt.new{outline:2px solid #f6c445;outline-offset:1px}
 #vitals{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--st) + 8px);width:min(460px,calc(100% - 24px));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;text-align:left;backdrop-filter:blur(6px)}
 .vt-bars{display:grid;gap:5px;min-width:0}
 .vt{display:grid;grid-template-columns:auto 1fr 1.9em;align-items:center;gap:6px;min-width:0}
@@ -138,6 +142,7 @@ select,input[type=text]{font:inherit;font-size:16px;padding:8px;border-radius:10
 <div id="status"><small id="ptNum"></small><span id="stRaid"><b id="lvNum">襲撃まで</b><span id="timeNum">0:00</span><span class="lv-track"><i id="lvBar"></i></span></span></div>
 <button class="tb" id="btnMenu" aria-label="一時停止" hidden>Ⅱ</button>
 <div class="cmp" id="bossCmp"><b>ヌシのクマ</b><span class="lv-track"><i id="bossHp"></i></span></div>
+<div id="jara" style="display:none"></div>
 <div class="cmp" id="evCmp"></div>
 <div id="hint"></div>
 <canvas id="miniS" width="192" height="192" role="button" aria-label="地図。タップで一時停止"></canvas>
@@ -212,7 +217,7 @@ function resize(){DPR=Math.min(2,window.devicePixelRatio||1);W=innerWidth;H=inne
 // AnymalのHUDの並び：狭い画面では、襲撃と一時停止を上の枠の下に、その下に次にやることを並べる
 let hudB=0,miniB=0;
 // HUDの並び：上に1行の枠、その右下に小地図（タップで一時停止）、小地図の下に村の発展。知らせは画面の下
-function layout(){const v=document.getElementById('vitals').getBoundingClientRect(),st=document.getElementById('status');hudB=v.bottom+4;
+function layout(){const v=document.getElementById(typeof M!=='undefined'&&M&&M.jara?'jara':'vitals').getBoundingClientRect(),st=document.getElementById('status');hudB=v.bottom+4;
  const on=typeof miniS!=='undefined'&&miniS.style.display==='block',top=v.bottom+8;if(typeof miniS!=='undefined')miniS.style.top=top+'px';
  st.style.top=(on?top+96+6:top)+'px';st.style.display=typeof S!=='undefined'&&S?'grid':'none';{const ev=document.getElementById('evCmp'),mw=Math.max(120,W-12-(on?120:12))+'px';ev.style.top=top+'px';ev.style.maxWidth=mw;const eh=ev.style.display==='flex'?ev.getBoundingClientRect().height+6:0;hintEl.style.top=(top+eh)+'px';hintEl.style.maxWidth=mw}miniB=(on?top+96+6:top)+st.getBoundingClientRect().height+4}
 addEventListener('resize',resize);
@@ -350,7 +355,7 @@ function startWorld(){
 
 // ---------- 保存 ----------
 function savePayload(){S.dogs=dogs.map(d=>d.hp);if(T.boss!==undefined)S.bossT=T.boss>9000?480:Math.round(T.boss);return{S,fams,markers:markers.map(m=>({x:m.x,y:m.y,n:m.n})),relays:RELAYS.map(r=>r.list.map(e=>({fam:e.fam,own:e.own,left:Math.max(1,e.t-time)})))}}
-function save(){if(!S)return;try{localStorage.setItem(saveKey(M.id),JSON.stringify(savePayload()))}catch(e){}}
+function save(){if(!S||M.jara)return;try{localStorage.setItem(saveKey(M.id),JSON.stringify(savePayload()))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(saveKey(M.id))||'null');if(!d||!d.S||!d.fams)return false;S=d.S;fams=d.fams;markers=d.markers||[];(d.relays||[]).forEach((l,i)=>{if(RELAYS[i])RELAYS[i].list=l.map(e=>({fam:e.fam,own:e.own,t:time+e.left}))});startWorld();return true}catch(e){return false}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){logSave();save();cloudPut(true)}});
 
@@ -724,6 +729,7 @@ function doLunge(){if(!P||!P.alive||P.cd>0||overlay)return;const d=inputDir();le
 // ---------- 状況ボタン ----------
 let ctxAct=null;
 function findCtx(){
+ if(M.jara)return P&&P.alive?jaraCtx():null;
  if(P&&P.alive&&me().carry){for(const li of emptyLots())if(dist(P,LOTS[li])<6)return{l:'ここに建てる',f:()=>placeHome(li)};return null}
  if(!P||!P.alive)return null;
  if(M.pals){const car=lost.filter(l=>l.state==='follow'&&!l.own);
@@ -775,14 +781,102 @@ document.getElementById('bLog').addEventListener('click',async e=>{e.preventDefa
 document.getElementById('bNet').addEventListener('click',()=>{document.getElementById('netNote').textContent='お隣さん：つないでいます…';netSync(true);cloudPut()});
 document.getElementById('vitals').addEventListener('click',e=>{const v=e.currentTarget,on=v.getAttribute('aria-expanded')!=='true';v.setAttribute('aria-expanded',on);document.getElementById('vtMore').hidden=!on;hud()});
 function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){return false}}
-function showTitle(){S=null;P=null;labEnd();miniS.style.display='none';document.getElementById('status').style.display='none';warnT=0;hintT=0;hintDraw();warnDraw();document.getElementById('tDis').style.display='none';
+
+// ---------- 村じゃら（ソンジャラ）：モード2の試作。子を14匹集めて役を作り、貯蔵庫に納品する ----------
+MODES.jara={id:'jara',hide:true,jara:true,n:'村じゃら',net:false,carry:10,floor:3};
+const JARA={goal:15,map:28,copies:4,cols:[1,2,5,6],wolfMax:4,guard:2,key:'nonbiri_maigo_jara'};
+const JCOL=[{n:'しろ',c:'#f3eee6',t:'#2f2a22'},{n:'くろ',c:'#4a423d',t:'#fff'},{n:'サクラ',c:'#f2a3bf',t:'#2f2a22'},{n:'ソーダ',c:'#79c7ea',t:'#2f2a22'}];
+let J=null,jtId=0;
+const jName=t=>SPM[J.sp[t.a]].n+'（'+JCOL[t.c].n+'）';
+function jaraRec(){try{return JSON.parse(localStorage.getItem(JARA.key)||'{}')}catch(e){return {}}}
+function jaraStart(){
+ let me0=null;try{const d=JSON.parse(localStorage.getItem(saveKey())||'null');if(d&&d.fams&&d.fams[0])me0=d.fams[0]}catch(e){}
+ const sp=me0?me0.sp:setupSel.sp,col=me0?me0.col:setupSel.col,name=me0?me0.name:setupSel.name;
+ M=MODES.jara;
+ fams=[{name,sp,col,lot:0,carry:false,stage:1,dur:durMax(1),kids:0,walk:0,patrol:0,mood:60,pers:0}];
+ S={v:2,dng:0,food:0,mat:0,stock:0,bonus:0,zukan:[],ownLost:0,pending:[],settled:true,wolves:false,arrT:1e9,dev:0,devMax:0,gen:1,armed:false,fallen:false};
+ markers=[];RELAYS.forEach(r=>{r.list=[];r.taken=false});
+ startWorld();
+ const others=SPECIES.map(x=>x.id).filter(id=>id!==sp).slice(0,5);
+ J={sp:[sp,...others],score:0,round:0,hand:[],tiles:[],deck:[],rt:0,total:0,broken:false,win:null,waits:[],wolfT:30,dirty:true,over:false};
+ document.getElementById('vitals').style.display='none';document.getElementById('jara').style.display='block';
+ jaraRound();layout();
+ warn('子にふれて集めよう。14匹で「同じどうぶつ3匹」を4組と、同じ2匹を1組そろえて、まんなかの貯蔵庫に納品する。上の手札をタップすると、その子を放す','村じゃら')}
+function jaraSpot(){let x,y,n=0;do{x=rnd(8,MAP-8);y=rnd(8,MAP-8);n++}while(n<40&&(Math.hypot(x-P.x,y-P.y)<12||Math.hypot(x-STORE.x,y-STORE.y)<8));return{x,y}}
+function jaraFill(){while(J.tiles.filter(t=>t.st==='w').length<JARA.map&&J.deck.length){const k=J.deck.pop(),p=jaraSpot();J.tiles.push({id:++jtId,a:k.a,c:k.c,x:p.x,y:p.y,ang:rnd(0,6.3),t:rnd(0,3),st:'w',nj:0})}}
+function jaraRound(){J.round++;J.hand=[];J.tiles=[];J.deck=[];for(let a=0;a<6;a++)for(let c=0;c<4;c++)for(let k=0;k<JARA.copies;k++)J.deck.push({a,c});shuffle(J.deck);
+ J.rt=0;J.broken=false;J.win=null;J.waits=[];J.wolfT=40;J.dirty=true;enemies=[];dogs=[];jaraFill()}
+// 役の判定。14匹で、4面子＋雀頭（または同じ2匹を7組）。いちばん点の高い分け方を返す
+function jaraEval(hand){if(hand.length!==14)return null;
+ const n=[];for(let a=0;a<6;a++)n.push([0,0,0,0]);for(const t of hand)n[t.a][t.c]++;
+ const cols=new Set(hand.map(t=>t.c)),ans=new Set(hand.map(t=>t.a));let best=null;
+ const fin=(melds)=>{const list=[];let pts=0;
+  if(melds){pts=1;list.push(['あがり',1]);const z=melds.filter(m=>m.z).length;if(z){pts+=z;list.push(['ぞろい×'+z,z])}
+   if(new Set(melds.map(m=>m.a)).size===4){pts++;list.push(['よりどり',1])}
+   if(melds.some(m=>m.a===0)){pts++;list.push(['うちの子',1])}}
+  else{pts=2;list.push(['ななつがい',2])}
+  if(!J.broken){pts++;list.push(['無傷',1])}
+  if(cols.size===1){pts+=4;list.push(['いろぞめ',4])}
+  if(ans.size===1){pts+=8;list.push(['ひといろ',8])}else if(ans.size===2){pts+=3;list.push(['ふたいろ',3])}
+  if(!best||pts>best.pts)best={pts,list}};
+ {let p=0,ok=true;for(let a=0;a<6;a++)for(let c=0;c<4;c++){const v=n[a][c];if(v===2)p++;else if(v===4)p+=2;else if(v)ok=false}if(ok&&p===7)fin(null)}
+ const melds=[];let pair=false;
+ const rec=()=>{let a=-1,c=-1;for(let i=0;i<6&&a<0;i++)for(let k=0;k<4;k++)if(n[i][k]){a=i;c=k;break}
+  if(a<0){if(melds.length===4&&pair)fin(melds);return}
+  if(!pair&&n[a][c]>=2){n[a][c]-=2;pair=true;rec();pair=false;n[a][c]+=2}
+  if(melds.length<4){
+   if(n[a][c]>=3){n[a][c]-=3;melds.push({a,z:1});rec();melds.pop();n[a][c]+=3}
+   for(let c2=c+1;c2<4;c2++)for(let c3=c2+1;c3<4;c3++)if(n[a][c2]&&n[a][c3]){n[a][c]--;n[a][c2]--;n[a][c3]--;melds.push({a,z:0});rec();melds.pop();n[a][c]++;n[a][c2]++;n[a][c3]++}}};
+ rec();return best}
+function jaraWaits(){const w=[];if(J.hand.length!==13)return w;for(let a=0;a<6;a++)for(let c=0;c<4;c++)if(jaraEval([...J.hand,{a,c}]))w.push({a,c});return w}
+function jaraChanged(){J.dirty=true;J.win=J.hand.length===14?jaraEval(J.hand):null;J.waits=jaraWaits()}
+function jaraDrop(t,why){const i=J.hand.indexOf(t);if(i<0)return;J.hand.splice(i,1);t.st='w';t.nj=4;t.ang=rnd(0,6.3);t.t=2.5;t.x=clamp(t.x+rnd(-3,3),4,MAP-4);t.y=clamp(t.y+rnd(-3,3),4,MAP-4);jaraChanged();if(!why)msg(jName(t)+'を放した')}
+function jaraHit(){if(dogs.length){dogs.pop();msg('番犬が身代わりになって、森へ帰っていった',1);return}
+ if(!J.hand.length)return;const t=J.hand[J.hand.length-1];jaraDrop(t,1);J.broken=true;J.dirty=true;msg('列が崩された！ '+jName(t)+'が離れた',1)}
+function jaraKill(e){if(dogs.length<JARA.guard){dogs.push(newDog(5,e.x,e.y));msg(e.d.n+'をやっつけた！ 番犬になった（列が崩されるのを1回、身代わりになる）')}else msg(e.d.n+'をやっつけた！')}
+function jaraCtx(){if(J&&J.win&&!J.over&&dist(P,STORE)<7)return{l:'納品する',f:jaraDeliver};return null}
+function jaraDeliver(){if(!J.win)return;const r=J.win,sec=Math.round(J.rt);J.score+=r.pts;J.win=null;lg('村じゃら '+J.round+'局め '+r.pts+'点（'+r.list.map(x=>x[0]).join('・')+'）'+sec+'秒 合計'+J.score);
+ const done=J.score>=JARA.goal,c=document.getElementById('setupCard');let rec='';
+ if(done){J.over=true;const d=jaraRec(),tot=Math.round(J.total);d.wins=(d.wins||0)+1;if(!d.best||J.round<d.best.rounds||(J.round===d.best.rounds&&tot<d.best.sec))d.best={rounds:J.round,sec:tot};try{localStorage.setItem(JARA.key,JSON.stringify(d))}catch(e){}
+  rec='<p class="note">'+J.round+'局・'+tot+'秒で'+JARA.goal+'点に届いた。これまでの最短は '+d.best.rounds+'局・'+d.best.sec+'秒（あがり切った回数 '+d.wins+'）</p>'}
+ c.innerHTML='<p class="eyebrow">村じゃら ・ '+J.round+'局め</p><h2>'+(done?'ゴール！':'あがり！')+' +'+r.pts+'点</h2>'+
+  '<p class="note">'+r.list.map(x=>esc(x[0])+' <b>'+(x[0]==='あがり'||x[0]==='ななつがい'?'':'+')+x[1]+'</b>').join('　')+'</p>'+
+  '<p class="note">この局 '+sec+'秒　合計 <b>'+J.score+'</b> / '+JARA.goal+'点</p>'+rec+
+  '<div class="row">'+(done?'<button class="btn" id="jAgain">もう一度</button><button class="btn sub" id="jTitle">タイトルへ</button>':'<button class="btn" id="jNext">次の局へ</button>')+'</div>';
+ const q=id=>c.querySelector(id);if(q('#jNext'))q('#jNext').onclick=()=>{jaraRound();closeOv()};if(q('#jAgain'))q('#jAgain').onclick=()=>{jaraStart();closeOv()};if(q('#jTitle'))q('#jTitle').onclick=()=>showTitle();
+ openOv('ovSetup')}
+function jaraStep(dt){if(!J||J.over)return;J.rt+=dt;J.total+=dt;
+ T.npcLost=T.mob=T.spy=T.npc=T.boss=T.raid=T.parade=T.sq=999;
+ // 村をうろつく子
+ for(const t of J.tiles){if(t.st!=='w')continue;if(t.nj>0)t.nj-=dt;t.t-=dt;if(t.t<=0){t.ang=rnd(0,6.3);t.t=rnd(2,5);t.mv=Math.random()<.7}
+  if(t.mv){t.x=clamp(t.x+Math.cos(t.ang)*2.6*dt,5,MAP-5);t.y=clamp(t.y+Math.sin(t.ang)*2.6*dt,5,MAP-5)}
+  if(P.alive&&t.nj<=0&&J.hand.length<14&&dist(t,P)<2){t.st='f';J.hand.push(t);jaraChanged();
+   if(J.win)warn('そろった！ まんなかの貯蔵庫に納品しよう（'+J.win.pts+'点）','あがり');
+   else if(J.hand.length===14)msg('いっぱい（14匹）。上の手札から1匹タップして放そう',1);
+   else if(J.hand.length===13&&J.waits.length)msg('あと1匹！ '+J.waits.slice(0,3).map(jName).join('、')+(J.waits.length>3?' ほか':''))}}
+ // 列：前の子についていく
+ {let prev=P;for(const c of J.hand){const dx=prev.x-c.x,dy=prev.y-c.y,d=Math.hypot(dx,dy),gap=prev===P?1.9:1.3;if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(12,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}}
+ jaraFill();
+ // オオカミ：局が長引くほど増える
+ J.wolfT-=dt;if(J.wolfT<=0){J.wolfT=Math.max(9,26-J.rt/12);if(enemies.length<Math.min(JARA.wolfMax,1+Math.floor(J.rt/60))){const e=spawnEnemy('wolf','chase',null,edgePoint());e.amb=false;e.stay=true;e.chase=P;e.chaseT=1e9}}}
+function jaraDraw(){for(const t of J.tiles){const f=t.st==='f',w=!f&&J.waits.some(k=>k.a===t.a&&k.c===t.c);
+  placeA(av('jt'+t.id,lookFor(J.sp[t.a],JARA.cols[t.c]),.62),t.x,t.y,t.ang||0,{y:f?0:Math.abs(Math.sin(time*5+t.id))*.25});
+  if(!f&&(w||dist(t,P)<26))lab(t.x,t.y,1.9,(w?'★':'')+SPM[J.sp[t.a]].n,w?'#f6c445':JCOL[t.c].c,w?'#2f2a22':JCOL[t.c].t)}
+ if(J.win)lab(STORE.x,STORE.y,8.4,'ここに納品','#f6c445','#2f2a22')}
+function jaraMini(g,k,u){for(const t of J.tiles){if(t.st!=='w')continue;const w=J.waits.some(q=>q.a===t.a&&q.c===t.c),r=(w?3.2*(1+Math.sin(time*5)*.3):1.8)*u;g.fillStyle=JCOL[t.c].c;g.beginPath();g.arc(t.x*k,t.y*k,r,0,7);g.fill();if(w){g.strokeStyle='#f6c445';g.lineWidth=1.5*u;g.stroke()}}}
+function jaraHud(){if(!J||!J.dirty)return;J.dirty=false;const el=document.getElementById('jara'),hs=[...J.hand].sort((x,y)=>x.a-y.a||x.c-y.c),last=J.hand[J.hand.length-1];
+ const st=J.win?'そろった！ 貯蔵庫へ（'+J.win.pts+'点）':J.hand.length===14?'1匹タップして放す':J.waits.length?'あと1匹：'+J.waits.slice(0,2).map(jName).join('、')+(J.waits.length>2?' ほか':''):'手札 '+J.hand.length+'/14';
+ el.innerHTML='<div class="jh"><b>村じゃら</b> '+J.round+'局め・'+J.score+'/'+JARA.goal+'点'+(J.broken?'':'・無傷')+'<span>'+esc(st)+'</span></div><div class="jc">'+hs.map(t=>'<button class="jt'+(t===last?' new':'')+'" data-i="'+t.id+'" style="background:'+JCOL[t.c].c+';color:'+JCOL[t.c].t+'">'+SPM[J.sp[t.a]].n.slice(0,2)+'</button>').join('')+'</div>';
+ el.querySelectorAll('.jt').forEach(b=>b.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const t=J.hand.find(x=>x.id===+b.dataset.i);if(t){jaraDrop(t);jaraHud()}}));layout()}
+function showTitle(){S=null;P=null;J=null;document.getElementById('vitals').style.display='';document.getElementById('jara').style.display='none';labEnd();miniS.style.display='none';document.getElementById('status').style.display='none';warnT=0;hintT=0;hintDraw();warnDraw();document.getElementById('tDis').style.display='none';
  M=MODES.online;const has=hasSaveFor(M.id),c=document.getElementById('setupCard');
  c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1>'+
   '<div class="row"><button class="btn'+(has?'':' sub')+'" id="bCont"'+(has?'':' disabled')+'>つづきから</button><button class="btn'+(has?' sub':'')+'" id="bNew">はじめから</button></div>'+
+  (BUILD==='test'?'<h3>テスト用：モード2の試作</h3><div class="row"><button class="btn sub" id="bJara">村じゃら（ソンジャラ）</button></div><p class="note">子を14匹集めて役を作り、貯蔵庫に納品する1人用の試作。'+JARA.goal+'点でゴール。記録は最短の局数だけ残ります（ふだんのセーブには触りません）。</p>':'')+
   (BUILD==='test'?'<h3>テスト用：名前でセーブを受け取る</h3><div class="row"><input id="rName" type="text" maxlength="6" autocomplete="off" placeholder="家の名前" style="flex:1;width:auto"><button class="btn sub" id="bRecv">受け取る</button></div><p class="note" id="rNote">5分おきと画面を閉じたときに、家の名前でセーブを預けます。別の端末でその名前を入れると、続きから遊べます（この端末の記録は置き換わります）。同じ名前の人がいると上書きされます。</p>':'');
  const br=c.querySelector('#bRecv');if(br)br.onclick=async()=>{const note=c.querySelector('#rNote'),nm=cleanName(c.querySelector('#rName').value);if(!nm){note.textContent='家の名前を1〜6文字で入れてください';return}note.textContent='受け取っています…';let err;try{err=await cloudGet(nm)}catch(e){err='つながりませんでした（'+String(e.message||e).slice(0,40)+'）'}if(err){note.textContent=err;return}M=MODES.online;if(load()){closeOv();msg('「'+nm+'」のセーブを受け取りました');netSync()}else note.textContent='セーブを開けませんでした'};
  c.querySelector('#bCont').onclick=()=>{if(load()){closeOv();msg('おかえりなさい');netSync()}else showSetup(false)};
- c.querySelector('#bNew').onclick=()=>showSetup(has);
+ c.querySelector('#bNew').onclick=()=>showSetup(has);{const bj=c.querySelector('#bJara');if(bj)bj.onclick=()=>{jaraStart();closeOv()}}
  openOv('ovSetup')}
 function swatch(sp,c){return '<span class="sw" style="background:'+vCss(sp,c)+'"></span>'}
 let setupSel={sp:'inu',col:0,name:FAMNAMES[0],pers:0};
@@ -842,7 +936,7 @@ function pushOut(e,r){
  const dx=e.x-STORE.x,dy=e.y-STORE.y,d=Math.hypot(dx,dy),m=r+3;if(d<m&&d>.001){e.x=STORE.x+dx/d*m;e.y=STORE.y+dy/d*m}}
 function hitsObstacle(e,r){for(const p of props)if(p.k==='tree'&&Math.hypot(e.x-p.x,e.y-p.y)<r+p.r)return true;return Math.hypot(e.x-STORE.x,e.y-STORE.y)<r+3}
 function moveTo(e,tx,ty,spd,dt){const dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy);if(d<.05)return d;const s=Math.min(d,spd*dt);e.x+=dx/d*s;e.y+=dy/d*s;e.ang=Math.atan2(dy,dx);return d}
-function hurtPlayer(d){if(!P.alive||P.inv>0)return;P.hp-=d;P.inv=.6;shake=.25;
+function hurtPlayer(d){if(!P.alive||P.inv>0)return;if(M.jara){P.inv=3;shake=.25;jaraHit();return}P.hp-=d;P.inv=.6;shake=.25;
  if(M.pals&&!colo.on){const fm=mobs.filter(m=>m.state==='follow'),hp=lost.filter(l=>l.state==='follow'),f=me();
   if(fm.length){const m=fm[fm.length-1];m.state='flee';m.ang=rnd(0,6.3);m.t=1.6;m.ft=0;msg(m.d.n+'が びっくりして逃げた（近づけば、また仲間になる）',1)}
   else if(hp.length){const l=hp[hp.length-1];l.state='wander';l.ft=0;l.noJoin=2.5;l.ang=rnd(0,6.3);l.t=3;l.x=clamp(l.x+rnd(-4,4),4,MAP-4);l.y=clamp(l.y+rnd(-4,4),4,MAP-4);msg(fams[l.fam].name+'家の子が びっくりして離れた（ふれれば、また仲間になる）',1)}
@@ -869,7 +963,7 @@ function update(dt){
  if(!S.wolves){T.raid=Math.max(T.raid,50);T.parade=Math.max(T.parade,90);T.boss=Math.max(T.boss,240);T.spy=Math.max(T.spy,40);T.sq=Math.max(T.sq,25)}
  if(S.fallen){T.raid=Math.max(T.raid,60);T.parade=Math.max(T.parade,120);T.boss=Math.max(T.boss,240);T.sq=Math.max(T.sq,90)}
  const thr=tierStep();
- time+=dt;chian=calcChian();oniStep(dt);
+ time+=dt;chian=calcChian();oniStep(dt);if(M.jara)jaraStep(dt);
  for(let i=sparks.length-1;i>=0;i--){const s=sparks[i];s.t-=dt;s.x+=s.vx*dt;s.y+=s.vy*dt;s.h=Math.max(.08,s.h+s.vh*dt);s.vh-=30*dt;if(s.t<=0)sparks.splice(i,1)}
  if(warnT>0){warnT-=dt;if(warnT<=0)warnDraw()}
  S.bonus=Math.max(0,S.bonus-dt*.02);
@@ -953,6 +1047,7 @@ function update(dt){
  const famPatrol=f.patrol;
  for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];
   if(e.flash>0)e.flash-=dt;
+  if(e.hp<=0&&M.jara){jaraKill(e);enemies.splice(i,1);continue}
   if(e.hp<=0){const wf=e.type==='wolf',n=e.d.boss?10:wf?1:ri(2,3);for(let k=0;k<n;k++)spawnItem(e.x,e.y,'food');const m=e.d.boss?8:wf?0:ri(0,2);for(let k=0;k<m;k++)spawnItem(e.x,e.y,'mat');S.bonus=Math.min(30,S.bonus+(e.d.boss?10:e.amb?.5:1.5));if(e.d.boss)devAdd(5);msg(e.d.n+'をやっつけた！');if(!e.amb)S.lossStreak=0;enemies.splice(i,1);if(e.lead)endParade(e,true);if(e.d.boss){T.boss=480;oniBossDown()}continue}
   // パトロール
   if(famPatrol>0&&dist(e,famPos(f))<10){e.hp-=dt*.3*famPatrol;e.flash=Math.max(e.flash,.05)}
@@ -1403,6 +1498,7 @@ function draw(dt){
    tv.g.material.opacity=e.as==='charge'?.55:e.locked?.5:.1+.2*(1-e.ct2/A.crouch);tv.g.material.color.setHex(e.locked||e.as==='charge'?0xff3b2a:0xe8a23d)}
   const hurt=e.hp<e.d.hp,tag=e.fxT>0?e.fx:e.d.n+(!e.amb||hurt?' '+Math.max(0,Math.ceil(e.hp))+'/'+e.d.hp:'');if(!e.amb||e.fxT>0||hurt)lab(e.x,e.y,e.d.boss?4.6:2.6,tag,e.fxT>0&&e.fx==='隙あり'?'#f6c445':'#d9534f',e.fxT>0&&e.fx==='隙あり'?'#2f2a22':'#fff',e.amb&&!hurt?null:e.hp/e.d.hp,'#d9534f')}
  for(const s of sparks){const v=ob('fx'+idOf(s),SPK[s.c]),z=.14+s.t*.55;v.g.position.set(s.x-C,s.h,s.y-C);v.g.scale.set(z,z,z);v.g.rotation.y=s.t*20}
+ if(M.jara&&J)jaraDraw();
  for(const d of dogs){placeA(av('dg'+idOf(d),DOGLOOK,.85),d.x,d.y,d.ang,{flash:d.flash>0});lab(d.x,d.y,2,'番犬 '+d.hp+'/5','#a9c94b','#fff',d.hp/5,'#a9c94b')}
  for(const l of lost){if(l.state!=='watch')continue;const f=fams[l.fam];placeA(av('l'+idOf(l),lookFor(f.sp,f.col),.62),l.x,l.y,l.ang,{y:Math.abs(Math.sin(time*6+l.x))*.35})}
  if(colo.on){const v=ob('cring',CRING);v.g.position.set(colo.x-C,.1,colo.y-C);lab(colo.x,colo.y,8,'コロシアム'+(colo.aud?'・観客'+colo.aud+'匹':''),'#f6c445','#2f2a22')}
@@ -1428,6 +1524,7 @@ function drawMini(small){small=small===true;
  if(!small){g.fillStyle='rgba(47,74,36,.9)';for(const p of props)if(p.k==='tree'){g.beginPath();g.arc(p.x*k,p.y*k,1.2*k,0,7);g.fill()}}
  fams.forEach((f,i)=>{const p=famPos(f),gl=small&&glowF.has(i),rr=(i===0?4.5:3.5)*u*(gl?pulse:1);g.fillStyle=vCss(f.sp,f.col);g.fillRect(p.x*k-rr,p.y*k-rr,rr*2,rr*2);g.strokeStyle=gl?'#f6c445':i===0?'#fff':'rgba(0,0,0,.6)';g.lineWidth=(i===0||gl?2:1)*u;g.strokeRect(p.x*k-rr,p.y*k-rr,rr*2,rr*2);
   if(small)return;g.fillStyle='#efebdc';g.font=Math.round(9*u)+'px "Zen Kaku Gothic New",sans-serif';g.textAlign='center';g.fillText((i===0?'★':f.pid?'◆':'')+f.name,p.x*k,p.y*k-rr-3*u)});
+ if(M.jara&&J)jaraMini(g,k,u);
  RELAYS.forEach(r2=>{g.fillStyle=r2.taken?'#da4a3d':'#8fbfd1';g.beginPath();g.arc(r2.x*k,r2.y*k,3*u,0,7);g.fill()});
  for(const d of S.dens){const l=LOTS[d.lot];g.fillStyle='#da4a3d';g.beginPath();g.moveTo(l.x*k,l.y*k-5*u);g.lineTo(l.x*k+5*u,l.y*k+4*u);g.lineTo(l.x*k-5*u,l.y*k+4*u);g.closePath();g.fill()}
  for(const q of S.sq){if(q.st<1)continue;const l=LOTS[q.lot],r=(q.st>1?6:4.5)*u*pulse;g.strokeStyle='#da4a3d';g.lineWidth=2*u;g.beginPath();g.arc(l.x*k,l.y*k,r,0,7);if(q.st>1){g.fillStyle='rgba(218,74,61,.5)';g.fill()}g.stroke()}
@@ -1464,7 +1561,7 @@ function nextText(){const f=me();
  if(spies.length)return 'どこかに <b>スパイ</b> がいる';
  return '迷子や草食の群れを探して歩こう'}
 function hud(){
- if(!S||!P)return;const f=me(),c=chian,cap=capOf(f.stage),cost=upCost(f.stage);
+ if(!S||!P)return;if(M.jara){jaraHud();return}const f=me(),c=chian,cap=capOf(f.stage),cost=upCost(f.stage);
  setT('chNum',c);$('chBar').style.width=c+'%';$('chRow').classList.toggle('low',c<30);
  setT('fdNum',S.food);
  setT('mtNum',S.mat);
