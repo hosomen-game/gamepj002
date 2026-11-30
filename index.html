@@ -867,7 +867,10 @@ function jaraMini(g,k,u){for(const t of J.tiles){if(t.st!=='w')continue;const w=
 function jaraHud(){if(!J||!J.dirty)return;J.dirty=false;const el=document.getElementById('jara'),hs=[...J.hand].sort((x,y)=>x.a-y.a||x.c-y.c),last=J.hand[J.hand.length-1];
  const st=J.win?'そろった！ 貯蔵庫へ（'+J.win.pts+'点）':J.hand.length===14?'1匹タップして放す':J.waits.length?'あと1匹：'+J.waits.slice(0,2).map(jName).join('、')+(J.waits.length>2?' ほか':''):'手札 '+J.hand.length+'/14';
  el.innerHTML='<div class="jh"><b>村じゃら</b> '+J.round+'局め・'+J.score+'/'+JARA.goal+'点'+(J.broken?'':'・無傷')+'<span>'+esc(st)+'</span></div><div class="jc">'+hs.map(t=>'<button class="jt'+(t===last?' new':'')+'" data-i="'+t.id+'" style="background:'+JCOL[t.c].c+';color:'+JCOL[t.c].t+'">'+SPM[J.sp[t.a]].n.slice(0,2)+'</button>').join('')+'</div>';
- el.querySelectorAll('.jt').forEach(b=>b.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();const t=J.hand.find(x=>x.id===+b.dataset.i);if(t){jaraDrop(t);jaraHud()}}));layout()}
+ layout()}
+// 手札のタップ。指が触れている最中にボタンを作り直すと、iPhoneでほかの指の操作まで切れることがあるので、
+// ここでは放すだけにして、板の描き直しは次のHUD更新（0.2秒以内）に任せる
+document.getElementById('jara').addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.jt');if(!b||!J||overlay)return;const t=J.hand.find(x=>x.id===+b.dataset.i);if(t){jaraDrop(t);b.style.opacity='.3';b.disabled=true}});
 function showTitle(){S=null;P=null;J=null;document.getElementById('vitals').style.display='';document.getElementById('jara').style.display='none';labEnd();miniS.style.display='none';document.getElementById('status').style.display='none';warnT=0;hintT=0;hintDraw();warnDraw();document.getElementById('tDis').style.display='none';
  M=MODES.online;const has=hasSaveFor(M.id),c=document.getElementById('setupCard');
  c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1>'+
