@@ -784,7 +784,7 @@ function hasSaveFor(id){try{return !!localStorage.getItem(saveKey(id))}catch(e){
 
 // ---------- 村じゃら（ソンジャラ）：モード2の試作。子を14匹集めて役を作り、貯蔵庫に納品する ----------
 MODES.jara={id:'jara',hide:true,jara:true,n:'村じゃら',net:false,carry:10,floor:3};
-const JARA={goal:15,map:28,copies:4,cols:[1,2,5,6],wolfMax:4,guard:2,key:'nonbiri_maigo_jara'};
+const JARA={goal:15,map:28,copies:4,cols:[1,2,5,6],wolfMax:4,help:3,guard:2,key:'nonbiri_maigo_jara'};
 const JCOL=[{n:'しろ',c:'#f3eee6',t:'#2f2a22'},{n:'くろ',c:'#4a423d',t:'#fff'},{n:'サクラ',c:'#f2a3bf',t:'#2f2a22'},{n:'ソーダ',c:'#79c7ea',t:'#2f2a22'}];
 let J=null,jtId=0;
 const jName=t=>SPM[J.sp[t.a]].n+'（'+JCOL[t.c].n+'）';
@@ -855,7 +855,14 @@ function jaraStep(dt){if(!J||J.over)return;J.rt+=dt;J.total+=dt;
    else if(J.hand.length===14)msg('いっぱい（14匹）。上の手札から1匹タップして放そう',1);
    else if(J.hand.length===13&&J.waits.length)msg('あと1匹！ '+J.waits.slice(0,3).map(jName).join('、')+(J.waits.length>3?' ほか':''))}}
  // 列：前の子についていく
- {let prev=P;for(const c of J.hand){const dx=prev.x-c.x,dy=prev.y-c.y,d=Math.hypot(dx,dy),gap=prev===P?1.9:1.3;if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(12,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}}
+ // 援護：近くの敵（自分が噛んだ相手・噛んできた相手を優先）に、列の前から3匹までが飛びかかる。1匹につき2.5秒ごとに1ダメージ
+ {if(J.tg&&(J.tg.hp<=0||!enemies.includes(J.tg)||dist(J.tg,P)>16))J.tg=null;
+  let tg=J.tg;if(!tg){let bd=9;for(const e of enemies){const d=dist(e,P);if(e.hp>0&&e.mode!=='leave'&&d<bd){bd=d;tg=e}}}
+  let prev=P,k=0;for(const c of J.hand){
+   if(tg&&k<JARA.help){k++;c.bt=(c.bt===undefined?rnd(.3,1.5):c.bt)-dt;const dx=tg.x-c.x,dy=tg.y-c.y,d=Math.hypot(dx,dy)||1;
+    if(d>1.5){const st=Math.min(d-1.2,15*dt);c.x+=dx/d*st;c.y+=dy/d*st}c.ang=Math.atan2(dy,dx);
+    if(d<2&&c.bt<=0){c.bt=2.5;tg.hp-=1;tg.flash=.15;spark(tg.x,tg.y,5,1)}continue}
+   const dx=prev.x-c.x,dy=prev.y-c.y,d=Math.hypot(dx,dy),gap=prev===P?1.9:1.3;if(d>30){c.x=prev.x;c.y=prev.y}else if(d>gap){const st=Math.min(d-gap,Math.max(12,d*3.5)*dt);c.x+=dx/d*st;c.y+=dy/d*st;c.ang=lerpAng(c.ang||0,Math.atan2(dy,dx),Math.min(1,dt*12))}prev=c}}
  jaraFill();
  // オオカミ：局が長引くほど増える
  J.wolfT-=dt;if(J.wolfT<=0){J.wolfT=Math.max(9,26-J.rt/12);if(enemies.length<Math.min(JARA.wolfMax,1+Math.floor(J.rt/60))){const e=spawnEnemy('wolf','chase',null,edgePoint());e.amb=false;e.stay=true;e.chase=P;e.chaseT=1e9}}}
@@ -864,13 +871,16 @@ function jaraDraw(){for(const t of J.tiles){const f=t.st==='f',w=!f&&J.waits.som
   if(!f&&(w||dist(t,P)<26))lab(t.x,t.y,1.9,(w?'★':'')+SPM[J.sp[t.a]].n,w?'#f6c445':JCOL[t.c].c,w?'#2f2a22':JCOL[t.c].t)}
  if(J.win)lab(STORE.x,STORE.y,8.4,'ここに納品','#f6c445','#2f2a22')}
 function jaraMini(g,k,u){for(const t of J.tiles){if(t.st!=='w')continue;const w=J.waits.some(q=>q.a===t.a&&q.c===t.c),r=(w?3.2*(1+Math.sin(time*5)*.3):1.8)*u;g.fillStyle=JCOL[t.c].c;g.beginPath();g.arc(t.x*k,t.y*k,r,0,7);g.fill();if(w){g.strokeStyle='#f6c445';g.lineWidth=1.5*u;g.stroke()}}}
-function jaraHud(){if(!J||!J.dirty)return;J.dirty=false;const el=document.getElementById('jara'),hs=[...J.hand].sort((x,y)=>x.a-y.a||x.c-y.c),last=J.hand[J.hand.length-1];
+function jaraHud(){if(!J||!J.dirty)return;if(jTouch&&performance.now()-jTouch<700)return;jTouch=0;J.dirty=false;const el=document.getElementById('jara'),hs=[...J.hand].sort((x,y)=>x.a-y.a||x.c-y.c),last=J.hand[J.hand.length-1];
  const st=J.win?'そろった！ 貯蔵庫へ（'+J.win.pts+'点）':J.hand.length===14?'1匹タップして放す':J.waits.length?'あと1匹：'+J.waits.slice(0,2).map(jName).join('、')+(J.waits.length>2?' ほか':''):'手札 '+J.hand.length+'/14';
  el.innerHTML='<div class="jh"><b>村じゃら</b> '+J.round+'局め・'+J.score+'/'+JARA.goal+'点'+(J.broken?'':'・無傷')+'<span>'+esc(st)+'</span></div><div class="jc">'+hs.map(t=>'<button class="jt'+(t===last?' new':'')+'" data-i="'+t.id+'" style="background:'+JCOL[t.c].c+';color:'+JCOL[t.c].t+'">'+SPM[J.sp[t.a]].n.slice(0,2)+'</button>').join('')+'</div>';
  layout()}
 // 手札のタップ。指が触れている最中にボタンを作り直すと、iPhoneでほかの指の操作まで切れることがあるので、
 // ここでは放すだけにして、板の描き直しは次のHUD更新（0.2秒以内）に任せる
-document.getElementById('jara').addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('.jt');if(!b||!J||overlay)return;const t=J.hand.find(x=>x.id===+b.dataset.i);if(t){jaraDrop(t);b.style.opacity='.3';b.disabled=true}});
+let jTouch=0;
+{const je=document.getElementById('jara'),up=()=>{jTouch=0};
+ je.addEventListener('pointerdown',ev=>{const b=ev.target.closest&&ev.target.closest('.jt');if(!b||!J||overlay)return;ev.preventDefault();jTouch=performance.now();const t=J.hand.find(x=>x.id===+b.dataset.i);if(t){jaraDrop(t);b.style.opacity='.3';b.disabled=true}});
+ je.addEventListener('pointerup',up);je.addEventListener('pointercancel',up);je.addEventListener('pointerleave',up)}
 function showTitle(){S=null;P=null;J=null;document.getElementById('vitals').style.display='';document.getElementById('jara').style.display='none';labEnd();miniS.style.display='none';document.getElementById('status').style.display='none';warnT=0;hintT=0;hintDraw();warnDraw();document.getElementById('tDis').style.display='none';
  M=MODES.online;const has=hasSaveFor(M.id),c=document.getElementById('setupCard');
  c.innerHTML='<p class="eyebrow">'+(BUILD==='test'?'TEST BUILD':'PROTOTYPE')+' ・ 1マス試作</p><h1>のんびり迷子<small>どうぶつの家族と、迷子を届けるゲーム</small></h1>'+
@@ -985,7 +995,7 @@ function update(dt){
   if(!enemies.some(e=>dist(e,P)<18))P.hp=Math.min(100,P.hp+dt*4);
   // とびかかりの当たり
   if(P.lunge>0){
-   for(const e of enemies){if(P.hit.has(e)||e.mode==='spect')continue;if(dist(e,P)<1.4+e.d.size*.6){P.hit.add(e);if(M.pals&&!colo.on)pal.tg=e;e.hp-=1+(M.pals?Math.min(1,(pal.mobF||0)*.2):0)+(colo.on?Math.min(3,colo.aud*.4):0);spark(e.x,e.y,9,1+e.d.size*.3);shake=Math.max(shake,.1);e.flash=.15;const k=Math.hypot(e.x-P.x,e.y-P.y)||1;e.x+=(e.x-P.x)/k*(e.d.boss?.3:1.6);e.y+=(e.y-P.y)/k*(e.d.boss?.3:1.6);if(!e.amb&&e.mode!=='leave'){e.mode='chase';e.chase=P;e.chaseT=12;e.taunt=0}if(e.amb){e.mode='chase';e.chase=P}}}
+   for(const e of enemies){if(P.hit.has(e)||e.mode==='spect')continue;if(dist(e,P)<1.4+e.d.size*.6){P.hit.add(e);if(M.pals&&!colo.on)pal.tg=e;if(M.jara&&J)J.tg=e;e.hp-=1+(M.pals?Math.min(1,(pal.mobF||0)*.2):0)+(colo.on?Math.min(3,colo.aud*.4):0);spark(e.x,e.y,9,1+e.d.size*.3);shake=Math.max(shake,.1);e.flash=.15;const k=Math.hypot(e.x-P.x,e.y-P.y)||1;e.x+=(e.x-P.x)/k*(e.d.boss?.3:1.6);e.y+=(e.y-P.y)/k*(e.d.boss?.3:1.6);if(!e.amb&&e.mode!=='leave'){e.mode='chase';e.chase=P;e.chaseT=12;e.taunt=0}if(e.amb){e.mode='chase';e.chase=P}}}
    for(const p of props){if(P.hit.has(p)||p.cd>0)continue;if(dist(p,P)<p.r+1.3){P.hit.add(p);p.hp--;p.sh=.2;spark(p.x,p.y,4,1.2);
      if(p.hp<=0){p.cd=45;p.hp=p.max;const n=p.has?(p.k==='box'?2:1):0;p.has=Math.random()<.1;for(let i=0;i<n;i++)spawnItem(p.x,p.y,p.k==='tree'?(Math.random()<.65?'mat':'food'):p.k==='bush'?(Math.random()<.8?'food':'mat'):(Math.random()<.5?'food':'mat'))}
      else if(Math.random()<dropChance()*.5)spawnItem(p.x,p.y,p.k==='tree'?'mat':'food')}}
@@ -1064,7 +1074,7 @@ function update(dt){
    e.ang=lerpAng(e.ang,e.cdir,Math.min(1,dt*14));if(e.ct2<=0){e.as='charge';e.chT=A.ct;e.ang=e.cdir}continue}
   if(e.as==='charge'){let end=null;const sd=dt/3;
    for(let k=0;k<3&&!end;k++){e.chT-=sd;e.x+=Math.cos(e.cdir)*A.cs*sd;e.y+=Math.sin(e.cdir)*A.cs*sd;
-    if(hitsObstacle(e,A.rad))end='crash';else if(P.alive&&dist(P,e)<A.rad+.95){if(M.pals&&!colo.on)pal.tg=e;hurtPlayer(A.dmg);end='hit'}else if(e.chT<=0)end='miss';
+    if(hitsObstacle(e,A.rad))end='crash';else if(P.alive&&dist(P,e)<A.rad+.95){if(M.pals&&!colo.on)pal.tg=e;if(M.jara&&J)J.tg=e;hurtPlayer(A.dmg);end='hit'}else if(e.chT<=0)end='miss';
    }
    pushOut(e,A.rad);e.x=clamp(e.x,-2,MAP+2);e.y=clamp(e.y,-2,MAP+2);
    if(end==='crash'){e.as='recover';e.recT=A.crash;e.hp-=2;e.flash=.2;e.fx='激突！';e.fxT=1.1;shake=Math.max(shake,.3)}
