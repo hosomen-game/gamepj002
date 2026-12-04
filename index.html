@@ -905,7 +905,7 @@ function jaraStep(dt){if(!J||J.over)return;J.rt+=dt;J.total+=dt;
  if(JARA.gacha){if(J.endT>0){J.endT-=dt;if(J.endT<=0)gachaEnd()}return}
  // オオカミ：局が長引くほど増える
  J.wolfT-=dt;if(J.wolfT<=0){J.wolfT=Math.max(9,26-J.rt/12);if(enemies.length<Math.min(JARA.wolfMax,1+Math.floor(J.rt/60))){const e=spawnEnemy('wolf','chase',null,edgePoint());e.amb=false;e.stay=true;e.chase=P;e.chaseT=1e9}}}
-function jaraDraw(){if(JARA.gacha){for(const t of J.tiles){const f=t.st==='f';placeA(av('jt'+t.id,jLook(J.sp[t.a],t.c),.62),t.x,t.y,t.ang||0,{y:f?0:Math.abs(Math.sin(time*5+t.id))*.25});if(!f&&dist(t,P)<30){const fu=J.gs.dead.includes(t.a);lab(t.x,t.y,1.9,SPM[J.sp[t.a]].n+(fu?'（くろ）':''),fu?'#5a5550':'#f3eee6',fu?'#fff':'#2f2a22')}}return}
+function jaraDraw(){if(JARA.gacha){for(const t of J.tiles){const f=t.st==='f';placeA(av('jt'+t.id,jLook(J.sp[t.a],t.c),.62),t.x,t.y,t.ang||0,{y:f?0:Math.abs(Math.sin(time*5+t.id))*.25});if(!f&&dist(t,P)<30)lab(t.x,t.y,1.9,SPM[J.sp[t.a]].n,'#f3eee6','#2f2a22')}return}
  for(const t of J.tiles){const f=t.st==='f',w=!f&&J.waits.some(k=>k.a===t.a&&k.c===t.c);
   placeA(av('jt'+t.id,lookFor(J.sp[t.a],JARA.cols[t.c]),.62),t.x,t.y,t.ang||0,{y:f?0:Math.abs(Math.sin(time*5+t.id))*.25});
   if(!f&&(w||dist(t,P)<26))lab(t.x,t.y,1.9,(w?'★':'')+SPM[J.sp[t.a]].n,w?'#f6c445':JCOL[t.c].c,w?'#2f2a22':JCOL[t.c].t)}
