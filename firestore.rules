@@ -40,6 +40,20 @@ service cloud.firestore {
       allow create, update: if home.size() <= 40 && validHome(request.resource.data);
       allow delete: if false;
     }
+    // ---- のんびり迷子 村じゃらの最高点：誰でも読める・登録と更新ができる・削除はできない ----
+    match /maigo_jara/{who} {
+      function validJara(d) {
+        return d.keys().hasOnly(['name', 'sp', 'score', 'at'])
+          && d.keys().hasAll(['name', 'sp', 'score', 'at'])
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 6
+          && d.sp in ['inu','usagi','tanuki','hitsuji','kapi','shika','kitsune','risu']
+          && d.score is int && d.score >= 1 && d.score <= 30
+          && d.at == request.time;
+      }
+      allow read: if true;
+      allow create, update: if who.size() <= 40 && validJara(request.resource.data);
+      allow delete: if false;
+    }
     // ---- のんびり迷子 テスト用のセーブ預かり：家の名前を知っていれば読める・書ける。一覧と削除はできない ----
     // 友人テスト用。公開するときは、この部分を消す
     match /maigo_saves/{save} {
